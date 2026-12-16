@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="robots" content="noindex, nofollow, noarchive" />
-  <title>熊貓房｜房管排班表 V4.7</title>
+  <title>熊貓房｜房管排班表 V4.9</title>
   <style>
     :root {
       --bg: #1E2028;
@@ -127,7 +127,7 @@
     .btn-red { background: var(--red); color: #FFF; }
     .btn-dark { background: var(--card-sub); color: var(--text); }
 
-    /* 1. 頂部列（含右上角醒目「目前正在打」狀態看板） */
+    /* 1. 頂部列（左上版本與出處標籤 + 右上醒目「目前正在打」看板） */
     .top-bar {
       display: flex;
       flex-direction: column;
@@ -143,6 +143,27 @@
     }
 
     .brand-left {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 5px;
+    }
+
+    .version-credit {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 900;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: #16181F;
+      border: 1.5px solid var(--gold);
+      color: var(--gold);
+      letter-spacing: 0.4px;
+    }
+
+    .brand-title-row {
       display: flex;
       align-items: center;
       gap: 8px;
@@ -759,13 +780,16 @@
 </div>
 
 <div class="container">
-  <!-- 1. 頂部工具列：左上房名 + 右上醒目「目前正在打」看板 + 三語切換 -->
+  <!-- 1. 頂部工具列：左上版本與出處 + 右上醒目「目前正在打」看板 + 三語切換 -->
   <header class="box top-bar">
     <div class="top-row-1">
       <div class="brand-left">
-        <h1 class="room-title" id="roomTitle">熊貓房 🐼</h1>
-        <button class="btn btn-dark" id="btnRename" onclick="editRoomName()">✏️ 改名</button>
-        <span class="sync-badge" id="syncPill" onclick="openModal('cloudModal')">💾 本機版</span>
+        <span class="version-credit" id="versionCredit">V4.9｜出處：可可</span>
+        <div class="brand-title-row">
+          <h1 class="room-title" id="roomTitle">熊貓房 🐼</h1>
+          <button class="btn btn-dark" id="btnRename" onclick="editRoomName()">✏️ 改名</button>
+          <span class="sync-badge" id="syncPill" onclick="openModal('cloudModal')">💾 本機版</span>
+        </div>
       </div>
 
       <div class="top-right-group">
@@ -811,7 +835,7 @@
     <div class="chips" id="adminChips"></div>
 
     <div class="sec-head" style="margin-top:2px;">
-      <span id="lblStep2">⏱️ 2. 選擇預約專案（系統自動計算關卡總秒數並連排格子）</span>
+      <span id="lblStep2">⏱️ 2. 選擇預約專案（每半小時一格，系統自動連排）</span>
     </div>
     <div class="pkg-grid" id="pkgGrid">
       <button class="pkg-btn active" data-pkg="single" onclick="selectPkg('single', this)">
@@ -823,15 +847,15 @@
         <span class="pkg-sub" id="pkgDuoS">適合 9+10 關或 1–6 關連打（約 30–35 分）</span>
       </button>
       <button class="pkg-btn" data-pkg="full10" onclick="selectPkg('full10', this)">
-        <span class="pkg-title" id="pkgFullT">🔥 1-10關全刷（連排 3 格 / 90分）</span>
-        <span class="pkg-sub" id="pkgFullS">全麥 100 星幣專案（純對局 89 分 30 秒）</span>
+        <span class="pkg-title" id="pkgFullT">🔥 1-10關全刷（連排 4 格 / 120分）</span>
+        <span class="pkg-sub" id="pkgFullS">純對局 89 分 30 秒＋預留 30 分找熊貓房（條件較嚴苛）</span>
       </button>
     </div>
 
     <div class="input-bar">
       <div class="seg">
         <button id="modeAdminBtn" class="on-admin" onclick="setMode('admin')">👑 房管優先</button>
-        <button id="modeGuestBtn" onclick="setMode('guest')">📝 代登記玩家</button>
+        <button id="modeGuestBtn" class="on-guest" onclick="setMode('guest')">📝 代登記玩家</button>
       </div>
       <input type="text" id="nameInput" placeholder="點上方名字，或輸入玩家暱稱..." maxlength="16" />
       <button class="btn btn-dark" id="btnClear" onclick="clearName()">清除</button>
@@ -840,7 +864,7 @@
 
   <!-- 4. 時段篩選 -->
   <nav class="filters">
-    <button class="pill active" data-f="all" id="fltAll" onclick="setFilter('all', this)">全部 24H（每30分一班）</button>
+    <button class="pill active" data-f="all" id="fltAll" onclick="setFilter('all', this)">全部 24H（每30分）</button>
     <button class="pill" data-f="midnight" id="fltMid" onclick="setFilter('midnight', this)">🌙 半夜 (00–08)</button>
     <button class="pill" data-f="morning" id="fltMor" onclick="setFilter('morning', this)">☀️ 早安 (08–12)</button>
     <button class="pill" data-f="afternoon" id="fltAft" onclick="setFilter('afternoon', this)">🌤️ 下午 (12–18)</button>
@@ -918,6 +942,23 @@
   </div>
 </div>
 
+<div class="modal-bg" id="securityModal">
+  <div class="modal-card">
+    <h3 id="secModTitle" style="color:var(--gold);"></h3>
+    <p id="secModDesc" style="font-size:12px; color:var(--muted);"></p>
+    <input type="password" id="customPassInput" maxlength="24" />
+    <button class="btn btn-gold" id="secModSave" onclick="saveCustomPass()"></button>
+    <div style="background:#16181F; padding:8px; border-radius:8px; font-size:11.5px; color:var(--cyan); word-break:break-all;">
+      <strong id="secModLinkLbl"></strong><br>
+      <span id="magicLinkPreview"></span>
+    </div>
+    <div style="display:flex; justify-content:space-between;">
+      <button class="btn btn-red" id="secModLock" onclick="lockNow()"></button>
+      <button class="btn btn-dark" id="secModClose" onclick="closeModal('securityModal')"></button>
+    </div>
+  </div>
+</div>
+
 <!-- 多人雲端同步 Modal -->
 <div class="modal-bg" id="cloudModal">
   <div class="modal-card">
@@ -941,23 +982,6 @@
   </div>
 </div>
 
-<div class="modal-bg" id="securityModal">
-  <div class="modal-card">
-    <h3 id="secModTitle" style="color:var(--gold);"></h3>
-    <p id="secModDesc" style="font-size:12px; color:var(--muted);"></p>
-    <input type="password" id="customPassInput" maxlength="24" />
-    <button class="btn btn-gold" id="secModSave" onclick="saveCustomPass()"></button>
-    <div style="background:#16181F; padding:8px; border-radius:8px; font-size:11.5px; color:var(--cyan); word-break:break-all;">
-      <strong id="secModLinkLbl"></strong><br>
-      <span id="magicLinkPreview"></span>
-    </div>
-    <div style="display:flex; justify-content:space-between;">
-      <button class="btn btn-red" id="secModLock" onclick="lockNow()"></button>
-      <button class="btn btn-dark" id="secModClose" onclick="closeModal('securityModal')"></button>
-    </div>
-  </div>
-</div>
-
 <div class="toast" id="toast"></div>
 
 <script>
@@ -970,7 +994,7 @@
       gateErr: '❌ 通行碼錯誤，請再試一次。',
       btnSec: '🔐 資安',
       secModTitle: '🔐 房管門禁設定',
-      secModDesc: '預設通行碼為 panda888。可在此設定本裝置的新通行碼。',
+      secModDesc: '預設通行碼為 panda888。可在此設定新通行碼。',
       secModPh: '設定新的門禁密碼...',
       secModSave: '更新通行碼',
       secModLinkLbl: '房管專用免輸入連結（僅分享給信任的人）：',
@@ -978,6 +1002,7 @@
       secModClose: '關閉',
       passLengthError: '⚠️ 通行碼至少需要 4 個字元。',
       passUpdated: '🔐 通行碼已更新。',
+      versionCredit: 'V4.9｜出處：可可',
       defaultRoom: '熊貓房 🐼',
       btnRename: '✏️ 改名',
       syncLocal: '💾 本機版',
@@ -1003,10 +1028,10 @@
       pkgSingleS: '適合單刷第 8～10 關（單局約 15–17 分）',
       pkgDuoT: '⚡ 雙關連刷（連排 2 格 / 60分）',
       pkgDuoS: '適合 9+10 關或 1–6 關連打（約 30–35 分）',
-      pkgFullT: '🔥 1-10關全刷（連排 3 格 / 90分）',
-      pkgFullS: '全麥 100 星幣專案（純對局 89 分 30 秒）',
+      pkgFullT: '🔥 1-10關全刷（連排 4 格 / 120分）',
+      pkgFullS: '純對局 89 分 30 秒＋預留 30 分找熊貓房（條件較嚴苛）',
       pkgTags: { single: '單關', duo: '連刷2關', full10: '1-10全刷' },
-      pkgLabels: { single: '單關衝刺 (30分)', duo: '雙關連刷 (60分)', full10: '1-10關全刷 (90分)' },
+      pkgLabels: { single: '單關衝刺 (30分)', duo: '雙關連刷 (60分)', full10: '1-10關全刷 (120分)' },
       modeAdmin: '👑 房管優先',
       modeGuest: '📝 代登記玩家',
       phAdmin: '點上方房管名字（優先刷分）...',
@@ -1052,7 +1077,7 @@
       ].join(''),
       tours: [
         { el: 'nowPlayingBanner', t: '1. 右上角即時顯示「目前正在打」', b: '依系統時間每半小時自動更新，一眼看清現在輪到誰打、以及下一班接棒玩家。' },
-        { el: 'panelArea', t: '2. 選成員 ＋ 選關卡時長套餐', b: '每半小時為一格，選「1-10關全刷」會自動幫你連排 3 格（90分鐘），不用自己心算時間！' },
+        { el: 'panelArea', t: '2. 選成員 ＋ 選關卡時長套餐', b: '每半小時為一格，選「1-10關全刷」會自動幫你連排 4 格（120分鐘，含30分找熊貓緩衝），不用自己心算時間！' },
         { el: 'todayOverviewSection', t: '3. 頁面最下方「今天一覽」每半小時總表', b: '依時間每 30 分鐘整理一次，完整列出當天所有時段的排班人員，無人預約則清楚標示「空缺」。' }
       ],
       tourNum: (i, n) => `操作指引 ${i} / ${n}`,
@@ -1091,7 +1116,7 @@
         '<tr><td>第 10 關</td><td>35</td><td>30 秒</td><td>17 分 30 秒</td><td>55</td></tr>',
         '</tbody></table>',
         '<div style="background:#1B1D24; padding:8px 10px; border-radius:8px; font-size:12px; color:var(--gold); font-weight:800; display:flex; justify-content:space-between;">',
-        '<span>🔥 1～10 關總時間：89 分 30 秒</span><span>💰 總獎勵：325 硬幣</span></div>',
+        '<span>🔥 1～10 關純對局 89 分 30 秒（加找熊貓排 120 分）</span><span>💰 總獎勵：325 硬幣</span></div>',
         '<button class="btn btn-dark" onclick="closeModal(\'timeTableModal\')">關閉</button>'
       ].join('')
     },
@@ -1104,7 +1129,7 @@
       gateErr: '❌ 通行码错误，请再试一次。',
       btnSec: '🔐 安全',
       secModTitle: '🔐 房管门禁设置',
-      secModDesc: '默认通行码为 panda888。可在此设置本设备的新通行码。',
+      secModDesc: '默认通行码为 panda888。可在此设置新通行码。',
       secModPh: '设置新的门禁密码...',
       secModSave: '更新通行码',
       secModLinkLbl: '房管专用免输入链接（仅分享给信任的人）：',
@@ -1112,6 +1137,7 @@
       secModClose: '关闭',
       passLengthError: '⚠️ 通行码至少需要 4 个字符。',
       passUpdated: '🔐 通行码已更新。',
+      versionCredit: 'V4.9｜出处：可可',
       defaultRoom: '熊猫房 🐼',
       btnRename: '✏️ 改名',
       syncLocal: '💾 本机版',
@@ -1137,10 +1163,10 @@
       pkgSingleS: '适合单刷第 8～10 关（单局约 15–17 分）',
       pkgDuoT: '⚡ 双关连刷（连排 2 格 / 60分）',
       pkgDuoS: '适合 9+10 关或 1–6 关连打（约 30–35 分）',
-      pkgFullT: '🔥 1-10关全刷（连排 3 格 / 90分）',
-      pkgFullS: '全麦 100 星币套餐（纯对局 89 分 30 秒）',
+      pkgFullT: '🔥 1-10关全刷（连排 4 格 / 120分）',
+      pkgFullS: '纯对局 89 分 30 秒＋预留 30 分找熊猫房（条件较严苛）',
       pkgTags: { single: '单关', duo: '连刷2关', full10: '1-10全刷' },
-      pkgLabels: { single: '单关冲刺 (30分)', duo: '双关连刷 (60分)', full10: '1-10关全刷 (90分)' },
+      pkgLabels: { single: '单关冲刺 (30分)', duo: '双关连刷 (60分)', full10: '1-10关全刷 (120分)' },
       modeAdmin: '👑 房管优先',
       modeGuest: '📝 代登记玩家',
       phAdmin: '点上方房管名字（优先刷分）...',
@@ -1186,7 +1212,7 @@
       ].join(''),
       tours: [
         { el: 'nowPlayingBanner', t: '1. 右上角实时显示“目前正在打”', b: '依系统时间每半小时自动更新，一眼看清现在轮到谁打、以及下一班接棒玩家。' },
-        { el: 'panelArea', t: '2. 选成员 ＋ 选关卡时长套餐', b: '每半小时为一格，选“1-10关全刷”会自动帮你连排 3 格（90分钟），不用自己心算时间！' },
+        { el: 'panelArea', t: '2. 选成员 ＋ 选关卡时长套餐', b: '每半小时为一格，选“1-10关全刷”会自动帮你连排 4 格（120分钟，含30分找熊猫缓冲），不用自己心算时间！' },
         { el: 'todayOverviewSection', t: '3. 页面最下方“今天一览”每半小时总表', b: '依时间每 30 分钟整理一次，完整列出当天所有时段的排班人员，无人预约则清楚标示“空缺”。' }
       ],
       tourNum: (i, n) => `操作指引 ${i} / ${n}`,
@@ -1225,7 +1251,7 @@
         '<tr><td>第 10 关</td><td>35</td><td>30 秒</td><td>17 分 30 秒</td><td>55</td></tr>',
         '</tbody></table>',
         '<div style="background:#1B1D24; padding:8px 10px; border-radius:8px; font-size:12px; color:var(--gold); font-weight:800; display:flex; justify-content:space-between;">',
-        '<span>🔥 1～10 关总时间：89 分 30 秒</span><span>💰 总奖励：325 硬币</span></div>',
+        '<span>🔥 1～10 关纯对局 89 分 30 秒（加找熊猫排 120 分）</span><span>💰 总奖励：325 硬币</span></div>',
         '<button class="btn btn-dark" onclick="closeModal(\'timeTableModal\')">关闭</button>'
       ].join('')
     },
@@ -1238,7 +1264,7 @@
       gateErr: '❌ Incorrect passcode. Please try again.',
       btnSec: '🔐 Security',
       secModTitle: '🔐 Moderator Access Settings',
-      secModDesc: 'The default passcode is panda888. Set a new passcode for this device here.',
+      secModDesc: 'The default passcode is panda888. Set a new passcode here.',
       secModPh: 'Set a new passcode...',
       secModSave: 'Update Passcode',
       secModLinkLbl: 'Passcode-free moderator link (share only with trusted people):',
@@ -1246,6 +1272,7 @@
       secModClose: 'Close',
       passLengthError: '⚠️ Passcode must be at least 4 characters.',
       passUpdated: '🔐 Passcode updated.',
+      versionCredit: 'V4.9 | By Coco',
       defaultRoom: 'Panda Room 🐼',
       btnRename: '✏️ Rename',
       syncLocal: '💾 Local',
@@ -1271,10 +1298,10 @@
       pkgSingleS: 'For Stage 8–10 solo runs (~15–17m)',
       pkgDuoT: '⚡ Duo Run (2 Slots / 60m)',
       pkgDuoS: 'For Stage 9+10 or 1–6 streak (~30–35m)',
-      pkgFullT: '🔥 Full 1–10 Run (3 Slots / 90m)',
-      pkgFullS: 'Full-mic 100-coin package (89m 30s)',
+      pkgFullT: '🔥 Full 1–10 Run (4 Slots / 120m)',
+      pkgFullS: '89m 30s gameplay + 30m Panda Room search buffer',
       pkgTags: { single: '1-Stage', duo: '2-Stage', full10: 'Full 1-10' },
-      pkgLabels: { single: 'Single Stage (30m)', duo: 'Duo Run (60m)', full10: 'Full 1-10 Run (90m)' },
+      pkgLabels: { single: 'Single Stage (30m)', duo: 'Duo Run (60m)', full10: 'Full 1-10 Run (120m)' },
       modeAdmin: '👑 Mod Priority',
       modeGuest: '📝 Proxy Player',
       phAdmin: 'Click mod name above...',
@@ -1320,7 +1347,7 @@
       ].join(''),
       tours: [
         { el: 'nowPlayingBanner', t: '1. Top-Right "Playing Now" Live Banner', b: 'Updates automatically every 30 mins so everyone immediately sees who is playing right now and who is up next.' },
-        { el: 'panelArea', t: '2. Select Player & Stage Duration Package', b: '30 mins per slot. Selecting Full 1–10 auto-blocks 3 consecutive slots (90m).' },
+        { el: 'panelArea', t: '2. Select Player & Stage Duration Package', b: '30 mins per slot. Selecting Full 1–10 auto-blocks 4 consecutive slots (120m, incl. 30m Panda Room buffer).' },
         { el: 'todayOverviewSection', t: '3. Bottom 30-Min "Today Overview" Table', b: 'Organized every 30 mins at the bottom of the page, showing all players or "Open" for vacant slots.' }
       ],
       tourNum: (i, n) => `Guide ${i} / ${n}`,
@@ -1359,7 +1386,7 @@
         '<tr><td>Stage 10</td><td>35</td><td>30s</td><td>17m 30s</td><td>55</td></tr>',
         '</tbody></table>',
         '<div style="background:#1B1D24; padding:8px 10px; border-radius:8px; font-size:12px; color:var(--gold); font-weight:800; display:flex; justify-content:space-between;">',
-        '<span>🔥 Total 1–10 Time: 89m 30s</span><span>💰 Total Reward: 325 Coins</span></div>',
+        '<span>🔥 Total 1–10: 89m 30s (Book 120m w/ Panda setup)</span><span>💰 Total: 325 Coins</span></div>',
         '<button class="btn btn-dark" onclick="closeModal(\'timeTableModal\')">Close</button>'
       ].join('')
     }
@@ -1367,6 +1394,23 @@
 
   let curLang = localStorage.getItem('panda_dorm_lang') || 'zh-TW';
   function t() { return I18N[curLang] || I18N['zh-TW']; }
+
+  const DEFAULT_ADMINS = ['Az', '囍', '若汐', '小小白', '螞蟻', '安安', '美人蕉', '琳', '崽崽', '呆蒂', '可可', '星眠'];
+  const STORE_KEY = 'panda_dorm_v49_credit';
+  const CLOUD_KEY = 'panda_dorm_v4_cloud_cfg';
+  const GATE_PASS_KEY = 'panda_dorm_gate_pass';
+  const GATE_AUTH_SESSION = 'panda_dorm_unlocked';
+  const PKG_SPANS = { single: 1, duo: 2, full10: 4 };
+
+  let state = {
+    roomName: '',
+    admins: [...DEFAULT_ADMINS],
+    mode: 'admin',
+    pkg: 'single',
+    filter: 'all',
+    byDate: {},
+    absents: {}
+  };
 
   function getGatePassword() {
     return localStorage.getItem(GATE_PASS_KEY) || 'panda888';
@@ -1417,23 +1461,6 @@
     toast(t().passUpdated);
   }
 
-  const DEFAULT_ADMINS = ['Az', '囍', '若汐', '小小白', '螞蟻', '安安', '美人蕉', '琳', '崽崽', '呆蒂', '可可', '星眠'];
-  const STORE_KEY = 'panda_dorm_v47_nowbanner';
-  const CLOUD_KEY = 'panda_dorm_v4_cloud_cfg';
-  const GATE_PASS_KEY = 'panda_dorm_gate_pass';
-  const GATE_AUTH_SESSION = 'panda_dorm_unlocked';
-  const PKG_SPANS = { single: 1, duo: 2, full10: 3 };
-
-  let state = {
-    roomName: '',
-    admins: [...DEFAULT_ADMINS],
-    mode: 'admin',
-    pkg: 'single',
-    filter: 'all',
-    byDate: {},
-    absents: {}
-  };
-
   function setLang(lang) {
     curLang = lang;
     localStorage.setItem('panda_dorm_lang', lang);
@@ -1461,6 +1488,7 @@
     document.getElementById('secModLinkLbl').textContent = L.secModLinkLbl;
     document.getElementById('secModLock').textContent = L.secModLock;
     document.getElementById('secModClose').textContent = L.secModClose;
+    document.getElementById('versionCredit').textContent = L.versionCredit;
     document.getElementById('btnRename').textContent = L.btnRename;
     document.getElementById('btnTimeTable').textContent = L.btnTimeTable;
     document.getElementById('btnTour').textContent = L.btnTour;
@@ -1520,7 +1548,6 @@
     return String(raw || '').replace(/[<>"'`\\]/g, '').trim().slice(0, 16);
   }
 
-  // 每半小時產生一班（00:00-00:30 ... 23:30-00:00，共 48 班）
   const SLOTS = (() => {
     const arr = [];
     for (let h = 0; h < 24; h++) {
@@ -1641,7 +1668,6 @@
     window._t = setTimeout(() => el.classList.remove('show'), 2500);
   }
 
-  // 右上角醒目「目前正在打」即時看板（根據系統時間每半小時自動更新）
   function renderNowPlayingBanner() {
     const L = t();
     const now = new Date();
@@ -1807,7 +1833,6 @@
     }).join('');
   }
 
-  // 每半小時整理一次的「今天一覽」總表（顯示所有 48 個半小時時段、排的人、無人則顯示空缺）
   function renderOverview() {
     const L = t();
     const now = new Date();
@@ -2110,17 +2135,17 @@
     const room = state.roomName || L.defaultRoom;
 
     const lines = curLang === 'en' ? [
-      `[${room} Schedule]`,
+      `[${room} Schedule] (${L.versionCredit})`,
       `📅 Date: ${d.title} (${d.rel})`,
       `🛡️ 08:00–10:00 & 20:00–22:00 Reserved for Stage 11–15`,
       `--------------------`
     ] : curLang === 'zh-CN' ? [
-      `【猛鬼别抓我｜${room} 排班表】`,
+      `【猛鬼别抓我｜${room} 排班表】（${L.versionCredit}）`,
       `📅 日期：${d.title}（${d.rel}）`,
       `🛡️ 8～10 点保留给 11～15 关卡（早晚待确认）`,
       `--------------------`
     ] : [
-      `【猛鬼別抓我｜${room} 排班表】`,
+      `【猛鬼別抓我｜${room} 排班表】（${L.versionCredit}）`,
       `📅 日期：${d.title}（${d.rel}）`,
       `🛡️ 8～10 點保留給 11～15 關卡（早晚待確認）`,
       `--------------------`
@@ -2187,7 +2212,7 @@
   function closeTour() {
     document.querySelectorAll('.tour-hl').forEach(e => e.classList.remove('tour-hl'));
     document.getElementById('tourBox').classList.remove('open');
-    try { localStorage.setItem('panda_v47_tour_ok', '1'); } catch (e) {}
+    try { localStorage.setItem('panda_v49_tour_ok', '1'); } catch (e) {}
   }
 
   function openModal(id) {
@@ -2214,7 +2239,7 @@
     setLang(curLang);
     updateCloudPill();
     if (cloud.url && cloud.key) pullCloud();
-    try { if (!localStorage.getItem('panda_v47_tour_ok')) setTimeout(startTour, 400); } catch (e) {}
+    try { if (!localStorage.getItem('panda_v49_tour_ok')) setTimeout(startTour, 400); } catch (e) {}
     setInterval(() => {
       renderNowPlayingBanner();
       renderSlots();
