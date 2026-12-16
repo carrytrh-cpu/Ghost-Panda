@@ -31,47 +31,7 @@
       padding-bottom: 56px;
     }
 
-    /* 門禁鎖 */
-    #authGate {
-      position: fixed;
-      inset: 0;
-      background: #16181F;
-      z-index: 9999;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-    }
-    #authGate.unlocked { display: none; }
-
-    .auth-card {
-      width: 100%;
-      max-width: 360px;
-      background: var(--card);
-      border: 2.5px solid var(--ink);
-      border-radius: 16px;
-      box-shadow: 0 6px 0 var(--ink);
-      padding: 22px 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      text-align: center;
-    }
-
-    .auth-card input {
-      width: 100%;
-      background: #16181F;
-      border: 2px solid var(--ink);
-      border-radius: 10px;
-      padding: 10px;
-      color: #FFF;
-      font-size: 15px;
-      font-weight: 800;
-      text-align: center;
-      outline: none;
-    }
-
-    #mainApp { display: none; }
+    #mainApp { display: block; }
     #mainApp.visible { display: block; }
 
     .container {
@@ -591,18 +551,6 @@
 </head>
 <body>
 
-<!-- 門禁鎖 -->
-<div id="authGate">
-  <div class="auth-card">
-    <div style="font-size:32px;">🛡️🐼</div>
-    <h2 style="font-size:18px; font-weight:900; color:var(--gold);">熊貓房｜房管內部驗證</h2>
-    <p style="font-size:12.5px; color:var(--muted);">本系統僅供內部房管使用，請輸入通行碼解鎖。</p>
-    <input type="password" id="gatePassInput" placeholder="請輸入房管通行碼..." onkeydown="if(event.key==='Enter') verifyGate()" />
-    <button class="btn btn-gold" style="padding:10px; font-size:14px;" onclick="verifyGate()">🔓 進入排班表</button>
-    <div id="gateErr" style="font-size:12px; color:var(--red); font-weight:800; min-height:16px;"></div>
-  </div>
-</div>
-
 <div id="mainApp">
   <div class="container">
     <!-- 1. 頂部工具列 -->
@@ -618,7 +566,6 @@
         <button class="btn btn-gold" onclick="startTour()">🧭 指引</button>
         <button class="btn btn-dark" onclick="jumpToNow()">🎯 現在</button>
         <button class="btn btn-dark" onclick="openAbsentModal()">📊 缺席</button>
-        <button class="btn btn-dark" onclick="openSecurityModal()">🔐 資安</button>
         <button class="btn btn-green" onclick="copyAnnouncement()">📋 複製公告</button>
         <button class="btn btn-red" onclick="resetDay()">↺ 清空本日</button>
       </div>
@@ -759,23 +706,6 @@
   </div>
 </div>
 
-<!-- 資安設定 Modal -->
-<div class="modal-bg" id="securityModal">
-  <div class="modal-card">
-    <h3 style="color:var(--gold);">🔐 房管門禁與免密碼書籤連結</h3>
-    <p style="font-size:12px; color:var(--muted);">預設房管通行碼為 <strong>panda888</strong>。</p>
-    <input type="text" id="customPassInput" placeholder="設定新的門禁密碼..." maxlength="24" />
-    <button class="btn btn-gold" onclick="saveCustomPass()">更新門禁密碼</button>
-    <div style="background:#16181F; padding:8px; border-radius:8px; font-size:11.5px; color:var(--cyan); word-break:break-all;">
-      <strong>房管專用免輸入直連網址（可存書籤）：</strong><br>
-      <span id="magicLinkPreview"></span>
-    </div>
-    <div style="display:flex; justify-content:space-between;">
-      <button class="btn btn-red" onclick="lockNow()">🔒 立即鎖定</button>
-      <button class="btn btn-dark" onclick="closeModal('securityModal')">關閉</button>
-    </div>
-  </div>
-</div>
 
 <!-- 多人雲端同步 Modal -->
 <div class="modal-bg" id="cloudModal">
@@ -811,9 +741,6 @@
   const WEEKDAYS = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
   const STORE_KEY = 'panda_dorm_v44_smart_slots';
   const CLOUD_KEY = 'panda_dorm_v4_cloud_cfg';
-  const GATE_PASS_KEY = 'panda_dorm_gate_pass';
-  const GATE_AUTH_SESSION = 'panda_dorm_unlocked';
-
   // 專案套餐設定（依據關卡時間表自動決定佔用格數）
   const PACKAGES = {
     single: { spans: 1, tag: '單關', label: '單關衝刺 (30分)' },
@@ -821,57 +748,6 @@
     full10: { spans: 3, tag: '1-10全刷', label: '1-10關全刷 (90分)' }
   };
 
-  function getGatePassword() {
-    return localStorage.getItem(GATE_PASS_KEY) || 'panda888';
-  }
-
-  function initSecurityGate() {
-    const params = new URLSearchParams(window.location.search);
-    const urlKey = params.get('key');
-    if (urlKey && urlKey === getGatePassword()) {
-      sessionStorage.setItem(GATE_AUTH_SESSION, '1');
-      window.history.replaceState({}, document.title, window.location.pathname);
-    }
-    if (sessionStorage.getItem(GATE_AUTH_SESSION) === '1') {
-      unlockApp();
-    }
-  }
-
-  function verifyGate() {
-    if (document.getElementById('gatePassInput').value.trim() === getGatePassword()) {
-      sessionStorage.setItem(GATE_AUTH_SESSION, '1');
-      unlockApp();
-    } else {
-      document.getElementById('gateErr').textContent = '❌ 通行碼錯誤，請向管理員確認！';
-    }
-  }
-
-  function unlockApp() {
-    document.getElementById('authGate').classList.add('unlocked');
-    document.getElementById('mainApp').classList.add('visible');
-    bootApp();
-  }
-
-  function lockNow() {
-    sessionStorage.removeItem(GATE_AUTH_SESSION);
-    location.reload();
-  }
-
-  function openSecurityModal() {
-    const pass = getGatePassword();
-    document.getElementById('customPassInput').value = pass;
-    const base = window.location.origin + window.location.pathname;
-    document.getElementById('magicLinkPreview').textContent = `${base}?key=${encodeURIComponent(pass)}`;
-    openModal('securityModal');
-  }
-
-  function saveCustomPass() {
-    const v = document.getElementById('customPassInput').value.trim();
-    if (!v || v.length < 4) return toast('⚠️ 密碼請至少設定 4 個字元');
-    localStorage.setItem(GATE_PASS_KEY, v);
-    openSecurityModal();
-    toast('🔐 門禁通行碼已更新');
-  }
 
   function sanitizeName(raw) {
     return String(raw || '').replace(/[<>"'`\]/g, '').trim().slice(0, 16);
@@ -1483,7 +1359,7 @@
     setInterval(renderSlots, 30000);
   }
 
-  initSecurityGate();
+  bootApp();
 </script>
 </body>
 </html>
