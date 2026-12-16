@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="robots" content="noindex, nofollow, noarchive" />
-  <title>熊貓房｜房管排班表 V4.4（含關卡時長自動連排）</title>
+  <title>熊貓房｜房管排班表 V4.5</title>
   <style>
     :root {
       --bg: #1E2028;
@@ -24,18 +24,83 @@
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "PingFang SC", "Microsoft JhengHei", "Microsoft YaHei", sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.45;
       padding-bottom: 56px;
     }
 
-    #mainApp { display: block; }
+    /* 門禁鎖 */
+    #authGate {
+      position: fixed;
+      inset: 0;
+      background: #16181F;
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    #authGate.unlocked { display: none; }
+
+    .auth-card {
+      width: 100%;
+      max-width: 370px;
+      background: var(--card);
+      border: 2.5px solid var(--ink);
+      border-radius: 16px;
+      box-shadow: 0 6px 0 var(--ink);
+      padding: 20px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      text-align: center;
+      position: relative;
+    }
+
+    .auth-card input {
+      width: 100%;
+      background: #16181F;
+      border: 2px solid var(--ink);
+      border-radius: 10px;
+      padding: 10px;
+      color: #FFF;
+      font-size: 15px;
+      font-weight: 800;
+      text-align: center;
+      outline: none;
+    }
+
+    /* 語言切換器（三態膠囊） */
+    .lang-switcher {
+      display: inline-flex;
+      background: #16181F;
+      border: 2px solid var(--ink);
+      border-radius: 8px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .lang-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 900;
+      padding: 4px 8px;
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+    .lang-btn.active {
+      background: var(--gold);
+      color: #1A1608;
+    }
+
+    #mainApp { display: none; }
     #mainApp.visible { display: block; }
 
     .container {
-      max-width: 780px;
+      max-width: 800px;
       margin: 0 auto;
       padding: 12px;
       display: flex;
@@ -56,9 +121,9 @@
       align-items: center;
       justify-content: center;
       gap: 4px;
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 800;
-      padding: 6px 10px;
+      padding: 6px 9px;
       border: 2px solid var(--ink);
       border-radius: 8px;
       box-shadow: 0 2px 0 var(--ink);
@@ -74,6 +139,12 @@
 
     /* 1. 頂部列 */
     .top-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .top-row-1 {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -136,7 +207,7 @@
     .date-card .day { font-size: 15px; font-weight: 900; margin: 1px 0; }
     .date-card .cnt { font-size: 11px; font-weight: 700; opacity: 0.8; }
 
-    /* 3. 房管登記與「關卡時長套餐」控制區 */
+    /* 3. 房管登記與關卡套餐 */
     .sec-head {
       font-size: 12px;
       font-weight: 900;
@@ -169,7 +240,6 @@
     .chip.selected { background: var(--gold); color: #1A1608; }
     .chip.add { background: var(--green); color: #07210D; }
 
-    /* 關卡時長自動連排套餐 */
     .pkg-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -258,7 +328,7 @@
     }
     .pill.active { background: var(--cyan); color: #091B24; }
 
-    /* 5. 極簡班次卡片（低頻操作收進摺疊選單） */
+    /* 5. 班次卡片 */
     .slots {
       display: flex;
       flex-direction: column;
@@ -342,7 +412,6 @@
       cursor: pointer;
     }
 
-    /* 正取1 + 備選2 */
     .seats {
       display: grid;
       grid-template-columns: 1.25fr 1fr 1fr;
@@ -427,7 +496,6 @@
       flex-shrink: 0;
     }
 
-    /* 摺疊抽屜：低頻操作（掉線支援、候補補上、記缺席） */
     .drawer {
       display: none;
       background: #1B1D24;
@@ -470,7 +538,7 @@
 
     .modal-card {
       width: 100%;
-      max-width: 450px;
+      max-width: 460px;
       background: var(--card);
       border: 3px solid var(--ink);
       border-radius: 14px;
@@ -551,23 +619,52 @@
 </head>
 <body>
 
+<!-- 門禁鎖（右上角同步支援語言切換） -->
+<div id="authGate">
+  <div class="auth-card">
+    <div style="display:flex; justify-content:flex-end;">
+      <div class="lang-switcher">
+        <button class="lang-btn" data-lang="zh-TW" onclick="setLang('zh-TW')">繁體</button>
+        <button class="lang-btn" data-lang="zh-CN" onclick="setLang('zh-CN')">简体</button>
+        <button class="lang-btn" data-lang="en" onclick="setLang('en')">EN</button>
+      </div>
+    </div>
+    <div style="font-size:32px;">🛡️🐼</div>
+    <h2 style="font-size:18px; font-weight:900; color:var(--gold);" id="gateTitle">熊貓房｜房管內部驗證</h2>
+    <p style="font-size:12.5px; color:var(--muted);" id="gateDesc">本系統僅供內部房管使用，請輸入通行碼解鎖。</p>
+    <input type="password" id="gatePassInput" placeholder="請輸入房管通行碼..." onkeydown="if(event.key==='Enter') verifyGate()" />
+    <button class="btn btn-gold" style="padding:10px; font-size:14px;" id="gateBtn" onclick="verifyGate()">🔓 進入排班表</button>
+    <div id="gateErr" style="font-size:12px; color:var(--red); font-weight:800; min-height:16px;"></div>
+  </div>
+</div>
+
 <div id="mainApp">
   <div class="container">
-    <!-- 1. 頂部工具列 -->
+    <!-- 1. 頂部工具列（右上角配置 繁/簡/EN 切換） -->
     <header class="box top-bar">
-      <div class="brand-left">
-        <h1 class="room-title" id="roomTitle">熊貓房 🐼</h1>
-        <button class="btn btn-dark" onclick="editRoomName()">✏️ 改名</button>
-        <span class="sync-badge" id="syncPill" onclick="openModal('cloudModal')">💾 本機版</span>
+      <div class="top-row-1">
+        <div class="brand-left">
+          <h1 class="room-title" id="roomTitle">熊貓房 🐼</h1>
+          <button class="btn btn-dark" id="btnRename" onclick="editRoomName()">✏️ 改名</button>
+          <span class="sync-badge" id="syncPill" onclick="openModal('cloudModal')">💾 本機版</span>
+        </div>
+
+        <!-- 右上角語言切換器 -->
+        <div class="lang-switcher" title="Switch Language / 切換語言">
+          <button class="lang-btn" data-lang="zh-TW" onclick="setLang('zh-TW')">繁體</button>
+          <button class="lang-btn" data-lang="zh-CN" onclick="setLang('zh-CN')">简体</button>
+          <button class="lang-btn" data-lang="en" onclick="setLang('en')">EN</button>
+        </div>
       </div>
 
       <div class="top-actions">
-        <button class="btn btn-cyan" onclick="openModal('timeTableModal')">⏱️ 關卡秒數表</button>
-        <button class="btn btn-gold" onclick="startTour()">🧭 指引</button>
-        <button class="btn btn-dark" onclick="jumpToNow()">🎯 現在</button>
-        <button class="btn btn-dark" onclick="openAbsentModal()">📊 缺席</button>
-        <button class="btn btn-green" onclick="copyAnnouncement()">📋 複製公告</button>
-        <button class="btn btn-red" onclick="resetDay()">↺ 清空本日</button>
+        <button class="btn btn-cyan" id="btnTimeTable" onclick="openModal('timeTableModal')">⏱️ 關卡秒數表</button>
+        <button class="btn btn-gold" id="btnTour" onclick="startTour()">🧭 指引</button>
+        <button class="btn btn-dark" id="btnNow" onclick="jumpToNow()">🎯 現在</button>
+        <button class="btn btn-dark" id="btnAbsent" onclick="openAbsentModal()">📊 缺席</button>
+        <button class="btn btn-dark" id="btnSec" onclick="openSecurityModal()">🔐 資安</button>
+        <button class="btn btn-green" id="btnCopy" onclick="copyAnnouncement()">📋 複製公告</button>
+        <button class="btn btn-red" id="btnReset" onclick="resetDay()">↺ 清空本日</button>
       </div>
     </header>
 
@@ -577,26 +674,26 @@
     <!-- 3. 房管登記與關卡時長套餐 -->
     <section class="box" id="panelArea">
       <div class="sec-head">
-        <span>👑 1. 選擇房管或輸入玩家</span>
+        <span id="lblStep1">👑 1. 選擇房管或輸入玩家</span>
         <span id="clockText" style="color:var(--green);"></span>
       </div>
       <div class="chips" id="adminChips"></div>
 
       <div class="sec-head" style="margin-top:2px;">
-        <span>⏱️ 2. 選擇預約專案（系統自動計算關卡總秒數並連排格子）</span>
+        <span id="lblStep2">⏱️ 2. 選擇預約專案（系統自動計算關卡總秒數並連排格子）</span>
       </div>
       <div class="pkg-grid" id="pkgGrid">
         <button class="pkg-btn active" data-pkg="single" onclick="selectPkg('single', this)">
-          <span class="pkg-title">🎮 單關衝刺（排 1 格 / 30分）</span>
-          <span class="pkg-sub">適合單刷第 8～10 關（單局約 15–17 分）</span>
+          <span class="pkg-title" id="pkgSingleT">🎮 單關衝刺（排 1 格 / 30分）</span>
+          <span class="pkg-sub" id="pkgSingleS">適合單刷第 8～10 關（單局約 15–17 分）</span>
         </button>
         <button class="pkg-btn" data-pkg="duo" onclick="selectPkg('duo', this)">
-          <span class="pkg-title">⚡ 雙關連刷（連排 2 格 / 60分）</span>
-          <span class="pkg-sub">適合 9+10 關或 1–6 關連打（約 30–35 分）</span>
+          <span class="pkg-title" id="pkgDuoT">⚡ 雙關連刷（連排 2 格 / 60分）</span>
+          <span class="pkg-sub" id="pkgDuoS">適合 9+10 關或 1–6 關連打（約 30–35 分）</span>
         </button>
         <button class="pkg-btn" data-pkg="full10" onclick="selectPkg('full10', this)">
-          <span class="pkg-title">🔥 1-10關全刷（連排 3 格 / 90分）</span>
-          <span class="pkg-sub">全麥 100 星幣專案（純對局 89 分 30 秒）</span>
+          <span class="pkg-title" id="pkgFullT">🔥 1-10關全刷（連排 3 格 / 90分）</span>
+          <span class="pkg-sub" id="pkgFullS">全麥 100 星幣專案（純對局 89 分 30 秒）</span>
         </button>
       </div>
 
@@ -606,90 +703,55 @@
           <button id="modeGuestBtn" onclick="setMode('guest')">📝 代登記玩家</button>
         </div>
         <input type="text" id="nameInput" placeholder="點上方名字，或輸入玩家暱稱..." maxlength="16" />
-        <button class="btn btn-dark" onclick="clearName()">清除</button>
+        <button class="btn btn-dark" id="btnClear" onclick="clearName()">清除</button>
       </div>
     </section>
 
     <!-- 4. 時段篩選 -->
     <nav class="filters">
-      <button class="pill active" data-f="all" onclick="setFilter('all', this)">全部 24H</button>
-      <button class="pill" data-f="midnight" onclick="setFilter('midnight', this)">🌙 半夜 (00–08)</button>
-      <button class="pill" data-f="morning" onclick="setFilter('morning', this)">☀️ 早安 (08–12)</button>
-      <button class="pill" data-f="afternoon" onclick="setFilter('afternoon', this)">🌤️ 下午 (12–18)</button>
-      <button class="pill" data-f="evening" onclick="setFilter('evening', this)">🔥 晚場 (18–24)</button>
-      <button class="pill" data-f="reserved" onclick="setFilter('reserved', this)">🛡️ 11–15關卡保留 (8–10點)</button>
+      <button class="pill active" data-f="all" id="fltAll" onclick="setFilter('all', this)">全部 24H</button>
+      <button class="pill" data-f="midnight" id="fltMid" onclick="setFilter('midnight', this)">🌙 半夜 (00–08)</button>
+      <button class="pill" data-f="morning" id="fltMor" onclick="setFilter('morning', this)">☀️ 早安 (08–12)</button>
+      <button class="pill" data-f="afternoon" id="fltAft" onclick="setFilter('afternoon', this)">🌤️ 下午 (12–18)</button>
+      <button class="pill" data-f="evening" id="fltEve" onclick="setFilter('evening', this)">🔥 晚場 (18–24)</button>
+      <button class="pill" data-f="reserved" id="fltRes" onclick="setFilter('reserved', this)">🛡️ 11–15關卡保留 (8–10點)</button>
     </nav>
 
     <!-- 5. 極簡班次時間軸 -->
     <main class="slots" id="slotList"></main>
 
     <!-- 6. 底部排班注意事項 -->
-    <footer class="notice">
-      <h3>📌 排班注意事項</h3>
-      <ul>
-        <li>如臨時有事，請於開班前至少 20 分鐘通知房管取消。</li>
-        <li>超過取消期限，將記缺席 1 次。</li>
-        <li>例如 22:00 開班，21:40（含）前可正常取消。</li>
-        <li>取消後由候補依序遞補。</li>
-        <li>本軟體僅供房管內部使用，請勿對外分享。</li>
-      </ul>
-      <div class="cheer">大家互相體諒、互相照應，遊戲輕鬆玩，抓鬼開心最重要！👻</div>
-    </footer>
+    <footer class="notice" id="noticeBox"></footer>
   </div>
 </div>
 
 <!-- 精簡 3 步指引 -->
 <div class="tour-box" id="tourBox">
   <div style="display:flex; justify-content:space-between; align-items:center;">
-    <span style="font-size:12px; font-weight:900; color:var(--gold);" id="tourStepNum">操作指引 1 / 3</span>
-    <button class="del-x" onclick="closeTour()">關閉 ✕</button>
+    <span style="font-size:12px; font-weight:900; color:var(--gold);" id="tourStepNum"></span>
+    <button class="del-x" id="tourCloseBtn" onclick="closeTour()">✕</button>
   </div>
   <div style="font-size:15px; font-weight:900;" id="tourTitle"></div>
   <div style="font-size:13px; color:#DCE0EA; line-height:1.5;" id="tourBody"></div>
   <div style="display:flex; justify-content:flex-end; gap:6px;">
-    <button class="btn btn-dark" id="tourPrev" onclick="stepTour(-1)">上一步</button>
-    <button class="btn btn-gold" id="tourNext" onclick="stepTour(1)">下一步</button>
+    <button class="btn btn-dark" id="tourPrev" onclick="stepTour(-1)"></button>
+    <button class="btn btn-gold" id="tourNext" onclick="stepTour(1)"></button>
   </div>
 </div>
 
 <!-- 關卡時間表小抄 Modal -->
 <div class="modal-bg" id="timeTableModal">
-  <div class="modal-card">
-    <h3 style="color:var(--gold);">⏱️ 1～10 關卡時間與獎勵對照表</h3>
-    <p style="font-size:12px; color:var(--muted);">系統已內建此表推算時長：1～5關每回合15秒、第6關20秒、第7關25秒、8～10關30秒。</p>
-    <table class="ref-table">
-      <thead>
-        <tr><th>關卡</th><th>回合數</th><th>每回合</th><th>純通關時間</th><th>硬幣獎勵</th></tr>
-      </thead>
-      <tbody>
-        <tr><td>第 1 關</td><td>10</td><td>15 秒</td><td>2 分 30 秒</td><td>10</td></tr>
-        <tr><td>第 2 關</td><td>13</td><td>15 秒</td><td>3 分 15 秒</td><td>15</td></tr>
-        <tr><td>第 3 關</td><td>16</td><td>15 秒</td><td>4 分 00 秒</td><td>20</td></tr>
-        <tr><td>第 4 關</td><td>19</td><td>15 秒</td><td>4 分 45 秒</td><td>25</td></tr>
-        <tr><td>第 5 關</td><td>22</td><td>15 秒</td><td>5 分 30 秒</td><td>30</td></tr>
-        <tr><td>第 6 關</td><td>25</td><td>20 秒</td><td>8 分 20 秒</td><td>35</td></tr>
-        <tr><td>第 7 關</td><td>28</td><td>25 秒</td><td>11 分 40 秒</td><td>40</td></tr>
-        <tr><td>第 8 關</td><td>31</td><td>30 秒</td><td>15 分 30 秒</td><td>45</td></tr>
-        <tr><td>第 9 關</td><td>33</td><td>30 秒</td><td>16 分 30 秒</td><td>50</td></tr>
-        <tr><td>第 10 關</td><td>35</td><td>30 秒</td><td>17 分 30 秒</td><td>55</td></tr>
-      </tbody>
-    </table>
-    <div style="background:#1B1D24; padding:8px 10px; border-radius:8px; font-size:12.5px; color:var(--gold); font-weight:800; display:flex; justify-content:space-between;">
-      <span>🔥 1～10 關全刷總時間：89 分 30 秒（建議連排 3 格）</span>
-      <span>💰 總獎勵：325 硬幣</span>
-    </div>
-    <button class="btn btn-dark" onclick="closeModal('timeTableModal')">關閉</button>
-  </div>
+  <div class="modal-card" id="timeTableBody"></div>
 </div>
 
 <!-- 新增房管 Modal -->
 <div class="modal-bg" id="addAdminModal">
   <div class="modal-card">
-    <h3 style="color:var(--green);">➕ 新增房管名單</h3>
-    <input type="text" id="newAdminInput" placeholder="輸入房管暱稱..." maxlength="16" />
+    <h3 style="color:var(--green);" id="addModTitle">➕ 新增房管名單</h3>
+    <input type="text" id="newAdminInput" maxlength="16" />
     <div style="display:flex; justify-content:flex-end; gap:6px;">
-      <button class="btn btn-dark" onclick="closeModal('addAdminModal')">取消</button>
-      <button class="btn btn-green" onclick="confirmAddAdmin()">新增</button>
+      <button class="btn btn-dark" id="addModCancel" onclick="closeModal('addAdminModal')">取消</button>
+      <button class="btn btn-green" id="addModOk" onclick="confirmAddAdmin()">新增</button>
     </div>
   </div>
 </div>
@@ -697,24 +759,41 @@
 <!-- 缺席紀錄 Modal -->
 <div class="modal-bg" id="absentModal">
   <div class="modal-card">
-    <h3 style="color:var(--orange);">📊 缺席次數統計</h3>
+    <h3 style="color:var(--orange);" id="absModTitle">📊 缺席次數統計</h3>
     <div id="absentBody" style="display:flex; flex-direction:column; gap:6px; font-size:13px;"></div>
     <div style="display:flex; justify-content:space-between;">
-      <button class="btn btn-red" onclick="clearAbsent()">清空紀錄</button>
-      <button class="btn btn-dark" onclick="closeModal('absentModal')">關閉</button>
+      <button class="btn btn-red" id="absModClear" onclick="clearAbsent()">清空紀錄</button>
+      <button class="btn btn-dark" id="absModClose" onclick="closeModal('absentModal')">關閉</button>
     </div>
   </div>
 </div>
 
+<!-- 資安設定 Modal -->
+<div class="modal-bg" id="securityModal">
+  <div class="modal-card">
+    <h3 style="color:var(--gold);" id="secModTitle">🔐 房管門禁與免密碼書籤連結</h3>
+    <p style="font-size:12px; color:var(--muted);" id="secModDesc"></p>
+    <input type="text" id="customPassInput" maxlength="24" />
+    <button class="btn btn-gold" id="secModSave" onclick="saveCustomPass()"></button>
+    <div style="background:#16181F; padding:8px; border-radius:8px; font-size:11.5px; color:var(--cyan); word-break:break-all;">
+      <strong id="secModLinkLbl"></strong><br>
+      <span id="magicLinkPreview"></span>
+    </div>
+    <div style="display:flex; justify-content:space-between;">
+      <button class="btn btn-red" id="secModLock" onclick="lockNow()"></button>
+      <button class="btn btn-dark" id="secModClose" onclick="closeModal('securityModal')"></button>
+    </div>
+  </div>
+</div>
 
 <!-- 多人雲端同步 Modal -->
 <div class="modal-bg" id="cloudModal">
   <div class="modal-card">
-    <h3 style="color:var(--cyan);">☁️ 資安強化版雲端同步（Supabase）</h3>
-    <p style="font-size:12px; color:var(--muted);">貼入 Supabase URL、Anon Key 與資料庫寫入密鑰即可即時同步：</p>
+    <h3 style="color:var(--cyan);" id="cldModTitle">☁️ 資安強化版雲端同步（Supabase）</h3>
+    <p style="font-size:12px; color:var(--muted);" id="cldModDesc"></p>
     <input type="text" id="sbUrl" placeholder="Project URL (https://xxxx.supabase.co)" />
     <input type="text" id="sbKey" placeholder="Anon Public Key" />
-    <input type="password" id="sbWriteSecret" placeholder="資料庫寫入密鑰（請自行設定）" />
+    <input type="password" id="sbWriteSecret" placeholder="DB Secret" />
     <div style="background:#16181F; padding:8px; border-radius:8px; font-size:11px; color:#A3CB38; line-height:1.45;">
       <code>
         create table dorm_state (id text primary key, payload jsonb, updated_at timestamptz default now());<br>
@@ -725,10 +804,10 @@
       </code>
     </div>
     <div style="display:flex; justify-content:space-between;">
-      <button class="btn btn-red" onclick="disconnectCloud()">切回本機</button>
+      <button class="btn btn-red" id="cldModDisc" onclick="disconnectCloud()"></button>
       <div style="display:flex; gap:6px;">
-        <button class="btn btn-dark" onclick="closeModal('cloudModal')">取消</button>
-        <button class="btn btn-cyan" onclick="saveCloud()">安全連線</button>
+        <button class="btn btn-dark" id="cldModCancel" onclick="closeModal('cloudModal')"></button>
+        <button class="btn btn-cyan" id="cldModSave" onclick="saveCloud()"></button>
       </div>
     </div>
   </div>
@@ -737,17 +816,529 @@
 <div class="toast" id="toast"></div>
 
 <script>
-  const DEFAULT_ADMINS = ['Az', '囍', '若汐', '小小白', '螞蟻', '安安', '美人蕉', '琳', '崽崽', '呆蒂', '可可', '星眠'];
-  const WEEKDAYS = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
-  const STORE_KEY = 'panda_dorm_v44_smart_slots';
-  const CLOUD_KEY = 'panda_dorm_v4_cloud_cfg';
-  // 專案套餐設定（依據關卡時間表自動決定佔用格數）
-  const PACKAGES = {
-    single: { spans: 1, tag: '單關', label: '單關衝刺 (30分)' },
-    duo:    { spans: 2, tag: '連刷2關', label: '雙關連刷 (60分)' },
-    full10: { spans: 3, tag: '1-10全刷', label: '1-10關全刷 (90分)' }
+  // 三語字典（繁體中文 / 简体中文 / English）
+  const I18N = {
+    'zh-TW': {
+      gateTitle: '熊貓房｜房管內部驗證',
+      gateDesc: '本系統僅供內部房管使用，請輸入通行碼解鎖。',
+      gatePh: '請輸入房管通行碼...',
+      gateBtn: '🔓 進入排班表',
+      gateErr: '❌ 通行碼錯誤，請向管理員確認！',
+      defaultRoom: '熊貓房 🐼',
+      btnRename: '✏️ 改名',
+      syncLocal: '💾 本機版',
+      syncOnline: '🛡️ 雲端同步中',
+      btnTimeTable: '⏱️ 關卡秒數表',
+      btnTour: '🧭 指引',
+      btnNow: '🎯 現在',
+      btnAbsent: '📊 缺席',
+      btnSec: '🔐 資安',
+      btnCopy: '📋 複製公告',
+      btnReset: '↺ 清空本日',
+      relDays: ['今天', '明天', '後天'],
+      weekdays: ['週日', '週一', '週二', '週三', '週四', '週五', '週六'],
+      bookedCount: (n) => `已排 ${n} / 48 班`,
+      lblStep1: '👑 1. 選擇房管或輸入玩家',
+      btnAdd: '➕ 新增',
+      lblStep2: '⏱️ 2. 選擇預約專案（系統自動計算關卡總秒數並連排格子）',
+      pkgSingleT: '🎮 單關衝刺（排 1 格 / 30分）',
+      pkgSingleS: '適合單刷第 8～10 關（單局約 15–17 分）',
+      pkgDuoT: '⚡ 雙關連刷（連排 2 格 / 60分）',
+      pkgDuoS: '適合 9+10 關或 1–6 關連打（約 30–35 分）',
+      pkgFullT: '🔥 1-10關全刷（連排 3 格 / 90分）',
+      pkgFullS: '全麥 100 星幣專案（純對局 89 分 30 秒）',
+      pkgTags: { single: '單關', duo: '連刷2關', full10: '1-10全刷' },
+      pkgLabels: { single: '單關衝刺 (30分)', duo: '雙關連刷 (60分)', full10: '1-10關全刷 (90分)' },
+      modeAdmin: '👑 房管優先',
+      modeGuest: '📝 代登記玩家',
+      phAdmin: '點上方房管名字（優先刷分）...',
+      phGuest: '輸入一般玩家暱稱（房管代登記）...',
+      btnClear: '清除',
+      fltAll: '全部 24H',
+      fltMid: '🌙 半夜 (00–08)',
+      fltMor: '☀️ 早安 (08–12)',
+      fltAft: '🌤️ 下午 (12–18)',
+      fltEve: '🔥 晚場 (18–24)',
+      fltRes: '🛡️ 11–15關卡保留 (8–10點)',
+      periodBadges: { midnight: '🌙 半夜', morning: '☀️ 早安', afternoon: '🌤️ 下午', evening: '🔥 晚場' },
+      badgeNow: '🔥 進行中',
+      badgeStage: (ok) => `🛡️ 11-15關 (${ok ? '已確認' : '待確認'})`,
+      badgeRescue: (n) => `🆘 支援:${n}`,
+      btnBookSpans: (s) => `⚡ 排入 (${s}格)`,
+      btnMore: '⋯ 更多',
+      btnLess: '收起 ▲',
+      seatMain: '正取',
+      seatSub1: '備選1',
+      seatSub2: '備選2',
+      btnFill: '+ 填入',
+      btnClaimRescue: '🆘 自願認領掉線支援',
+      btnCancelRescue: (n) => `❌ 取消支援 (${n})`,
+      btnPromote: '⏰ 逾5分未到・候補補上',
+      btnAbsMain: '正取逾時記缺席',
+      btnAbsSub1: '備1記缺席',
+      noticeHtml: `
+        <h3>📌 排班注意事項</h3>
+        <ul>
+          <li>如臨時有事，請於開班前至少 20 分鐘通知房管取消。</li>
+          <li>超過取消期限，將記缺席 1 次。</li>
+          <li>例如 22:00 開班，21:40（含）前可正常取消。</li>
+          <li>取消後由候補依序遞補。</li>
+          <li>本軟體僅供房管內部使用，請勿對外分享。</li>
+        </ul>
+        <div class="cheer">大家互相體諒、互相照應，遊戲輕鬆玩，抓鬼開心最重要！👻</div>
+      `,
+      tours: [
+        { el: 'dateGrid', t: '1. 先選預約日期（今天 / 明天 / 後天）', b: '系統一次開放連續 3 天預約（包含半夜時段），先點選上方日期再登記。' },
+        { el: 'panelArea', t: '2. 選成員 ＋ 選關卡時長套餐', b: '系統內建 1–10 關秒數表：選「1-10關全刷」會自動幫你連排 3 格（90分鐘），不用自己心算時間！' },
+        { el: 'slotList', t: '3. 乾淨卡片排班與「⋯ 更多」操作', b: '點「⚡ 排入」即可自動連排；掉線支援、候補遞補與記缺席都收在右側「⋯ 更多」裡。' }
+      ],
+      tourNum: (i, n) => `操作指引 ${i} / ${n}`,
+      tourPrev: '上一步',
+      tourNext: '下一步',
+      tourDone: '完成 🎉',
+      tourClose: '關閉 ✕',
+      addModTitle: '➕ 新增房管名單',
+      addModPh: '輸入房管暱稱...',
+      cancel: '取消',
+      confirm: '新增',
+      close: '關閉',
+      absModTitle: '📊 缺席次數統計',
+      absModClear: '清空紀錄',
+      absEmpty: '目前無缺席紀錄 🎉',
+      absCount: (c) => `缺席 ${c} 次`,
+      secModTitle: '🔐 房管門禁與免密碼書籤連結',
+      secModDesc: '預設房管通行碼為 panda888。',
+      secModPh: '設定新的門禁密碼...',
+      secModSave: '更新門禁密碼',
+      secModLinkLbl: '房管專用免輸入直連網址（可存書籤）：',
+      secModLock: '🔒 立即鎖定',
+      cldModTitle: '☁️ 資安強化版雲端同步（Supabase）',
+      cldModDesc: '貼入 Supabase URL、Anon Key 與資料庫寫入密鑰即可即時同步：',
+      cldModDisc: '切回本機',
+      cldModSave: '安全連線',
+      timeTableHtml: `
+        <h3 style="color:var(--gold);">⏱️ 1～10 關卡時間與獎勵對照表</h3>
+        <p style="font-size:12px; color:var(--muted);">1～5關每回合15秒、第6關20秒、第7關25秒、8～10關30秒。</p>
+        <table class="ref-table">
+          <thead><tr><th>關卡</th><th>回合數</th><th>每回合</th><th>純通關時間</th><th>硬幣獎勵</th></tr></thead>
+          <tbody>
+            <tr><td>第 1 關</td><td>10</td><td>15 秒</td><td>2 分 30 秒</td><td>10</td></tr>
+            <tr><td>第 2 關</td><td>13</td><td>15 秒</td><td>3 分 15 秒</td><td>15</td></tr>
+            <tr><td>第 3 關</td><td>16</td><td>15 秒</td><td>4 分 00 秒</td><td>20</td></tr>
+            <tr><td>第 4 關</td><td>19</td><td>15 秒</td><td>4 分 45 秒</td><td>25</td></tr>
+            <tr><td>第 5 關</td><td>22</td><td>15 秒</td><td>5 分 30 秒</td><td>30</td></tr>
+            <tr><td>第 6 關</td><td>25</td><td>20 秒</td><td>8 分 20 秒</td><td>35</td></tr>
+            <tr><td>第 7 關</td><td>28</td><td>25 秒</td><td>11 分 40 秒</td><td>40</td></tr>
+            <tr><td>第 8 關</td><td>31</td><td>30 秒</td><td>15 分 30 秒</td><td>45</td></tr>
+            <tr><td>第 9 關</td><td>33</td><td>30 秒</td><td>16 分 30 秒</td><td>50</td></tr>
+            <tr><td>第 10 關</td><td>35</td><td>30 秒</td><td>17 分 30 秒</td><td>55</td></tr>
+          </tbody>
+        </table>
+        <div style="background:#1B1D24; padding:8px 10px; border-radius:8px; font-size:12px; color:var(--gold); font-weight:800; display:flex; justify-content:space-between;">
+          <span>🔥 1～10 關總時間：89 分 30 秒</span>
+          <span>💰 總獎勵：325 硬幣</span>
+        </div>
+        <button class="btn btn-dark" onclick="closeModal('timeTableModal')">關閉</button>
+      `
+    },
+
+    'zh-CN': {
+      gateTitle: '熊猫房｜房管内部验证',
+      gateDesc: '本系统仅供内部房管使用，请输入通行码解锁。',
+      gatePh: '请输入房管通行码...',
+      gateBtn: '🔓 进入排班表',
+      gateErr: '❌ 通行码错误，请向管理员确认！',
+      defaultRoom: '熊猫房 🐼',
+      btnRename: '✏️ 改名',
+      syncLocal: '💾 本机版',
+      syncOnline: '🛡️ 云端同步中',
+      btnTimeTable: '⏱️ 关卡秒数表',
+      btnTour: '🧭 指引',
+      btnNow: '🎯 现在',
+      btnAbsent: '📊 缺席',
+      btnSec: '🔐 资安',
+      btnCopy: '📋 复制公告',
+      btnReset: '↺ 清空本日',
+      relDays: ['今天', '明天', '后天'],
+      weekdays: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'],
+      bookedCount: (n) => `已排 ${n} / 48 班`,
+      lblStep1: '👑 1. 选择房管或输入玩家',
+      btnAdd: '➕ 新增',
+      lblStep2: '⏱️ 2. 选择预约套餐（系统自动计算关卡总秒数并连排格子）',
+      pkgSingleT: '🎮 单关冲刺（排 1 格 / 30分）',
+      pkgSingleS: '适合单刷第 8～10 关（单局约 15–17 分）',
+      pkgDuoT: '⚡ 双关连刷（连排 2 格 / 60分）',
+      pkgDuoS: '适合 9+10 关或 1–6 关连打（约 30–35 分）',
+      pkgFullT: '🔥 1-10关全刷（连排 3 格 / 90分）',
+      pkgFullS: '全麦 100 星币套餐（纯对局 89 分 30 秒）',
+      pkgTags: { single: '单关', duo: '连刷2关', full10: '1-10全刷' },
+      pkgLabels: { single: '单关冲刺 (30分)', duo: '双关连刷 (60分)', full10: '1-10关全刷 (90分)' },
+      modeAdmin: '👑 房管优先',
+      modeGuest: '📝 代登记玩家',
+      phAdmin: '点上方房管名字（优先刷分）...',
+      phGuest: '输入一般玩家昵称（房管代登记）...',
+      btnClear: '清除',
+      fltAll: '全部 24H',
+      fltMid: '🌙 半夜 (00–08)',
+      fltMor: '☀️ 早安 (08–12)',
+      fltAft: '🌤️ 下午 (12–18)',
+      fltEve: '🔥 晚场 (18–24)',
+      fltRes: '🛡️ 11–15关卡保留 (8–10点)',
+      periodBadges: { midnight: '🌙 半夜', morning: '☀️ 早安', afternoon: '🌤️ 下午', evening: '🔥 晚场' },
+      badgeNow: '🔥 进行中',
+      badgeStage: (ok) => `🛡️ 11-15关 (${ok ? '已确认' : '待确认'})`,
+      badgeRescue: (n) => `🆘 支援:${n}`,
+      btnBookSpans: (s) => `⚡ 排入 (${s}格)`,
+      btnMore: '⋯ 更多',
+      btnLess: '收起 ▲',
+      seatMain: '正取',
+      seatSub1: '备选1',
+      seatSub2: '备选2',
+      btnFill: '+ 填入',
+      btnClaimRescue: '🆘 自愿认领掉线支援',
+      btnCancelRescue: (n) => `❌ 取消支援 (${n})`,
+      btnPromote: '⏰ 逾5分未到・候补补上',
+      btnAbsMain: '正取超时记缺席',
+      btnAbsSub1: '备1记缺席',
+      noticeHtml: `
+        <h3>📌 排班注意事项</h3>
+        <ul>
+          <li>如临时有事，请于开班前至少 20 分钟通知房管取消。</li>
+          <li>超过取消期限，将记缺席 1 次。</li>
+          <li>例如 22:00 开班，21:40（含）前可正常取消。</li>
+          <li>取消后由候补依序递补。</li>
+          <li>本软件仅供房管内部使用，请勿对外分享。</li>
+        </ul>
+        <div class="cheer">大家互相体谅、互相照应，游戏轻松玩，抓鬼开心最重要！👻</div>
+      `,
+      tours: [
+        { el: 'dateGrid', t: '1. 先选预约日期（今天 / 明天 / 后天）', b: '系统一次开放连续 3 天预约（包含半夜时段），先点选上方日期再登记。' },
+        { el: 'panelArea', t: '2. 选成员 ＋ 选关卡时长套餐', b: '系统内置 1–10 关秒数表：选“1-10关全刷”会自动帮你连排 3 格（90分钟），不用自己心算时间！' },
+        { el: 'slotList', t: '3. 干净卡片排班与“⋯ 更多”操作', b: '点“⚡ 排入”即可自动连排；掉线支援、候补递补与记缺席都收在右侧“⋯ 更多”里。' }
+      ],
+      tourNum: (i, n) => `操作指引 ${i} / ${n}`,
+      tourPrev: '上一步',
+      tourNext: '下一步',
+      tourDone: '完成 🎉',
+      tourClose: '关闭 ✕',
+      addModTitle: '➕ 新增房管名单',
+      addModPh: '输入房管昵称...',
+      cancel: '取消',
+      confirm: '新增',
+      close: '关闭',
+      absModTitle: '📊 缺席次数统计',
+      absModClear: '清空记录',
+      absEmpty: '目前无缺席记录 🎉',
+      absCount: (c) => `缺席 ${c} 次`,
+      secModTitle: '🔐 房管门禁与免密码书签链接',
+      secModDesc: '默认房管通行码为 panda888。',
+      secModPh: '设置新的门禁密码...',
+      secModSave: '更新门禁密码',
+      secModLinkLbl: '房管专用免输入直连网址（可存书签）：',
+      secModLock: '🔒 立即锁定',
+      cldModTitle: '☁️ 资安强化版云端同步（Supabase）',
+      cldModDesc: '贴入 Supabase URL、Anon Key 与数据库写入密钥即可实时同步：',
+      cldModDisc: '切回本机',
+      cldModSave: '安全连线',
+      timeTableHtml: `
+        <h3 style="color:var(--gold);">⏱️ 1～10 关卡时间与奖励对照表</h3>
+        <p style="font-size:12px; color:var(--muted);">1～5关每回合15秒、第6关20秒、第7关25秒、8～10关30秒。</p>
+        <table class="ref-table">
+          <thead><tr><th>关卡</th><th>回合数</th><th>每回合</th><th>纯通关时间</th><th>硬币奖励</th></tr></thead>
+          <tbody>
+            <tr><td>第 1 关</td><td>10</td><td>15 秒</td><td>2 分 30 秒</td><td>10</td></tr>
+            <tr><td>第 2 关</td><td>13</td><td>15 秒</td><td>3 分 15 秒</td><td>15</td></tr>
+            <tr><td>第 3 关</td><td>16</td><td>15 秒</td><td>4 分 00 秒</td><td>20</td></tr>
+            <tr><td>第 4 关</td><td>19</td><td>15 秒</td><td>4 分 45 秒</td><td>25</td></tr>
+            <tr><td>第 5 关</td><td>22</td><td>15 秒</td><td>5 分 30 秒</td><td>30</td></tr>
+            <tr><td>第 6 关</td><td>25</td><td>20 秒</td><td>8 分 20 秒</td><td>35</td></tr>
+            <tr><td>第 7 关</td><td>28</td><td>25 秒</td><td>11 分 40 秒</td><td>40</td></tr>
+            <tr><td>第 8 关</td><td>31</td><td>30 秒</td><td>15 分 30 秒</td><td>45</td></tr>
+            <tr><td>第 9 关</td><td>33</td><td>30 秒</td><td>16 分 30 秒</td><td>50</td></tr>
+            <tr><td>第 10 关</td><td>35</td><td>30 秒</td><td>17 分 30 秒</td><td>55</td></tr>
+          </tbody>
+        </table>
+        <div style="background:#1B1D24; padding:8px 10px; border-radius:8px; font-size:12px; color:var(--gold); font-weight:800; display:flex; justify-content:space-between;">
+          <span>🔥 1～10 关总时间：89 分 30 秒</span>
+          <span>💰 总奖励：325 硬币</span>
+        </div>
+        <button class="btn btn-dark" onclick="closeModal('timeTableModal')">关闭</button>
+      `
+    },
+
+    'en': {
+      gateTitle: 'Panda Room | Mod Access',
+      gateDesc: 'Internal moderator use only. Enter passcode to unlock.',
+      gatePh: 'Enter mod passcode...',
+      gateBtn: '🔓 Unlock Schedule',
+      gateErr: '❌ Invalid passcode!',
+      defaultRoom: 'Panda Room 🐼',
+      btnRename: '✏️ Rename',
+      syncLocal: '💾 Local',
+      syncOnline: '🛡️ Cloud Sync',
+      btnTimeTable: '⏱️ Stage Times',
+      btnTour: '🧭 Guide',
+      btnNow: '🎯 Now',
+      btnAbsent: '📊 Absences',
+      btnSec: '🔐 Security',
+      btnCopy: '📋 Copy Post',
+      btnReset: '↺ Clear Day',
+      relDays: ['Today', 'Tomorrow', 'Day 3'],
+      weekdays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+      bookedCount: (n) => `${n} / 48 Booked`,
+      lblStep1: '👑 1. Select Mod or Enter Player',
+      btnAdd: '➕ Add',
+      lblStep2: '⏱️ 2. Select Duration Package (Auto-blocks consecutive slots)',
+      pkgSingleT: '🎮 Single Stage (1 Slot / 30m)',
+      pkgSingleS: 'For Stage 8–10 solo runs (~15–17m)',
+      pkgDuoT: '⚡ Duo Run (2 Slots / 60m)',
+      pkgDuoS: 'For Stage 9+10 or 1–6 streak (~30–35m)',
+      pkgFullT: '🔥 Full 1–10 Run (3 Slots / 90m)',
+      pkgFullS: 'Full-mic 100-coin package (89m 30s)',
+      pkgTags: { single: '1-Stage', duo: '2-Stage', full10: 'Full 1-10' },
+      pkgLabels: { single: 'Single Stage (30m)', duo: 'Duo Run (60m)', full10: 'Full 1-10 Run (90m)' },
+      modeAdmin: '👑 Mod Priority',
+      modeGuest: '📝 Proxy Player',
+      phAdmin: 'Click mod name above...',
+      phGuest: 'Enter player nickname...',
+      btnClear: 'Clear',
+      fltAll: 'All 24H',
+      fltMid: '🌙 Midnight (00–08)',
+      fltMor: '☀️ Morning (08–12)',
+      fltAft: '🌤️ Afternoon (12–18)',
+      fltEve: '🔥 Evening (18–24)',
+      fltRes: '🛡️ Stage 11–15 Reserved (8–10)',
+      periodBadges: { midnight: '🌙 Night', morning: '☀️ Morning', afternoon: '🌤️ Afternoon', evening: '🔥 Evening' },
+      badgeNow: '🔥 LIVE NOW',
+      badgeStage: (ok) => `🛡️ Stg 11–15 (${ok ? 'Confirmed' : 'Pending'})`,
+      badgeRescue: (n) => `🆘 Backup:${n}`,
+      btnBookSpans: (s) => `⚡ Book (${s})`,
+      btnMore: '⋯ More',
+      btnLess: 'Less ▲',
+      seatMain: 'Main',
+      seatSub1: 'Sub 1',
+      seatSub2: 'Sub 2',
+      btnFill: '+ Fill',
+      btnClaimRescue: '🆘 Claim Disconnect Backup',
+      btnCancelRescue: (n) => `❌ Drop Backup (${n})`,
+      btnPromote: '⏰ 5m No-Show • Promote Sub',
+      btnAbsMain: 'Main Late Absent +1',
+      btnAbsSub1: 'Sub 1 Absent +1',
+      noticeHtml: `
+        <h3>📌 Scheduling Rules & Notes</h3>
+        <ul>
+          <li>Notify a moderator at least 20 mins before your slot to cancel.</li>
+          <li>Late cancellations incur 1 absence penalty.</li>
+          <li>Example: For a 22:00 slot, cancel by 21:40 (inclusive).</li>
+          <li>Waitlisted subs promote in order upon cancellation.</li>
+          <li>Internal moderator tool only — do not share externally.</li>
+        </ul>
+        <div class="cheer">Support each other, play relaxed, and have fun ghost-hunting! 👻</div>
+      `,
+      tours: [
+        { el: 'dateGrid', t: '1. Pick Booking Date (Today / Tomorrow / Day 3)', b: '3-day 24H schedule including midnight slots. Select a date tab first.' },
+        { el: 'panelArea', t: '2. Select Player & Stage Duration Package', b: 'Built-in stage timer auto-blocks 1, 2, or 3 slots (up to 90m for Full 1–10).' },
+        { el: 'slotList', t: '3. One-Tap Booking & More Drawer', b: 'Tap Book to auto-fill slots; disconnect backup, 5m sub promotion, and absence logs are inside More.' }
+      ],
+      tourNum: (i, n) => `Guide ${i} / ${n}`,
+      tourPrev: 'Back',
+      tourNext: 'Next',
+      tourDone: 'Done 🎉',
+      tourClose: 'Close ✕',
+      addModTitle: '➕ Add Moderator',
+      addModPh: 'Enter mod nickname...',
+      cancel: 'Cancel',
+      confirm: 'Add',
+      close: 'Close',
+      absModTitle: '📊 Absence Tracker',
+      absModClear: 'Clear Logs',
+      absEmpty: 'No absences recorded 🎉',
+      absCount: (c) => `${c} absence(s)`,
+      secModTitle: '🔐 Mod Passcode & Direct Bookmark Link',
+      secModDesc: 'Default mod passcode is panda888.',
+      secModPh: 'Set new passcode...',
+      secModSave: 'Update Passcode',
+      secModLinkLbl: 'Direct auto-unlock bookmark URL:',
+      secModLock: '🔒 Lock Now',
+      cldModTitle: '☁️ Secure Cloud Sync (Supabase)',
+      cldModDesc: 'Enter Supabase URL, Anon Key, and DB write secret for real-time sync:',
+      cldModDisc: 'Use Local Mode',
+      cldModSave: 'Connect',
+      timeTableHtml: `
+        <h3 style="color:var(--gold);">⏱️ Stage 1–10 Duration & Coin Rewards</h3>
+        <p style="font-size:12px; color:var(--muted);">Stg 1–5: 15s/round | Stg 6: 20s | Stg 7: 25s | Stg 8–10: 30s.</p>
+        <table class="ref-table">
+          <thead><tr><th>Stage</th><th>Rounds</th><th>Sec/Rnd</th><th>Clear Time</th><th>Coins</th></tr></thead>
+          <tbody>
+            <tr><td>Stage 1</td><td>10</td><td>15s</td><td>2m 30s</td><td>10</td></tr>
+            <tr><td>Stage 2</td><td>13</td><td>15s</td><td>3m 15s</td><td>15</td></tr>
+            <tr><td>Stage 3</td><td>16</td><td>15s</td><td>4m 00s</td><td>20</td></tr>
+            <tr><td>Stage 4</td><td>19</td><td>15s</td><td>4m 45s</td><td>25</td></tr>
+            <tr><td>Stage 5</td><td>22</td><td>15s</td><td>5m 30s</td><td>30</td></tr>
+            <tr><td>Stage 6</td><td>25</td><td>20s</td><td>8m 20s</td><td>35</td></tr>
+            <tr><td>Stage 7</td><td>28</td><td>25s</td><td>11m 40s</td><td>40</td></tr>
+            <tr><td>Stage 8</td><td>31</td><td>30s</td><td>15m 30s</td><td>45</td></tr>
+            <tr><td>Stage 9</td><td>33</td><td>30s</td><td>16m 30s</td><td>50</td></tr>
+            <tr><td>Stage 10</td><td>35</td><td>30s</td><td>17m 30s</td><td>55</td></tr>
+          </tbody>
+        </table>
+        <div style="background:#1B1D24; padding:8px 10px; border-radius:8px; font-size:12px; color:var(--gold); font-weight:800; display:flex; justify-content:space-between;">
+          <span>🔥 Total 1–10 Time: 89m 30s</span>
+          <span>💰 Total Reward: 325 Coins</span>
+        </div>
+        <button class="btn btn-dark" onclick="closeModal('timeTableModal')">Close</button>
+      `
+    }
   };
 
+  let curLang = localStorage.getItem('panda_dorm_lang') || 'zh-TW';
+  function t() { return I18N[curLang] || I18N['zh-TW']; }
+
+  function setLang(lang) {
+    curLang = lang;
+    localStorage.setItem('panda_dorm_lang', lang);
+    document.documentElement.lang = lang;
+    document.querySelectorAll('.lang-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.lang === lang);
+    });
+    applyTranslations();
+    if (document.getElementById('mainApp').classList.contains('visible')) {
+      renderAll();
+      updateCloudPill();
+      if (document.getElementById('tourBox').classList.contains('open')) renderTour();
+    }
+  }
+
+  function applyTranslations() {
+    const L = t();
+    // Gate
+    document.getElementById('gateTitle').textContent = L.gateTitle;
+    document.getElementById('gateDesc').textContent = L.gateDesc;
+    document.getElementById('gatePassInput').placeholder = L.gatePh;
+    document.getElementById('gateBtn').textContent = L.gateBtn;
+
+    // Header & Buttons
+    document.getElementById('btnRename').textContent = L.btnRename;
+    document.getElementById('btnTimeTable').textContent = L.btnTimeTable;
+    document.getElementById('btnTour').textContent = L.btnTour;
+    document.getElementById('btnNow').textContent = L.btnNow;
+    document.getElementById('btnAbsent').textContent = L.btnAbsent;
+    document.getElementById('btnSec').textContent = L.btnSec;
+    document.getElementById('btnCopy').textContent = L.btnCopy;
+    document.getElementById('btnReset').textContent = L.btnReset;
+
+    // Control Panel
+    document.getElementById('lblStep1').textContent = L.lblStep1;
+    document.getElementById('lblStep2').textContent = L.lblStep2;
+    document.getElementById('pkgSingleT').textContent = L.pkgSingleT;
+    document.getElementById('pkgSingleS').textContent = L.pkgSingleS;
+    document.getElementById('pkgDuoT').textContent = L.pkgDuoT;
+    document.getElementById('pkgDuoS').textContent = L.pkgDuoS;
+    document.getElementById('pkgFullT').textContent = L.pkgFullT;
+    document.getElementById('pkgFullS').textContent = L.pkgFullS;
+
+    document.getElementById('modeAdminBtn').textContent = L.modeAdmin;
+    document.getElementById('modeGuestBtn').textContent = L.modeGuest;
+    document.getElementById('btnClear').textContent = L.btnClear;
+    document.getElementById('nameInput').placeholder = state.mode === 'admin' ? L.phAdmin : L.phGuest;
+
+    // Filters
+    document.getElementById('fltAll').textContent = L.fltAll;
+    document.getElementById('fltMid').textContent = L.fltMid;
+    document.getElementById('fltMor').textContent = L.fltMor;
+    document.getElementById('fltAft').textContent = L.fltAft;
+    document.getElementById('fltEve').textContent = L.fltEve;
+    document.getElementById('fltRes').textContent = L.fltRes;
+
+    // Footer Notice & Modals
+    document.getElementById('noticeBox').innerHTML = L.noticeHtml;
+    document.getElementById('timeTableBody').innerHTML = L.timeTableHtml;
+
+    document.getElementById('addModTitle').textContent = L.addModTitle;
+    document.getElementById('newAdminInput').placeholder = L.addModPh;
+    document.getElementById('addModCancel').textContent = L.cancel;
+    document.getElementById('addModOk').textContent = L.confirm;
+
+    document.getElementById('absModTitle').textContent = L.absModTitle;
+    document.getElementById('absModClear').textContent = L.absModClear;
+    document.getElementById('absModClose').textContent = L.close;
+
+    document.getElementById('secModTitle').textContent = L.secModTitle;
+    document.getElementById('secModDesc').textContent = L.secModDesc;
+    document.getElementById('customPassInput').placeholder = L.secModPh;
+    document.getElementById('secModSave').textContent = L.secModSave;
+    document.getElementById('secModLinkLbl').textContent = L.secModLinkLbl;
+    document.getElementById('secModLock').textContent = L.secModLock;
+    document.getElementById('secModClose').textContent = L.close;
+
+    document.getElementById('cldModTitle').textContent = L.cldModTitle;
+    document.getElementById('cldModDesc').textContent = L.cldModDesc;
+    document.getElementById('cldModDisc').textContent = L.cldModDisc;
+    document.getElementById('cldModCancel').textContent = L.cancel;
+    document.getElementById('cldModSave').textContent = L.cldModSave;
+    document.getElementById('tourCloseBtn').textContent = L.tourClose;
+  }
+
+  const DEFAULT_ADMINS = ['Az', '囍', '若汐', '小小白', '螞蟻', '安安', '美人蕉', '琳', '崽崽', '呆蒂', '可可', '星眠'];
+  const STORE_KEY = 'panda_dorm_v45_i18n';
+  const CLOUD_KEY = 'panda_dorm_v4_cloud_cfg';
+  const GATE_PASS_KEY = 'panda_dorm_gate_pass';
+  const GATE_AUTH_SESSION = 'panda_dorm_unlocked';
+
+  const PKG_SPANS = { single: 1, duo: 2, full10: 3 };
+
+  function getGatePassword() {
+    return localStorage.getItem(GATE_PASS_KEY) || 'panda888';
+  }
+
+  function initSecurityGate() {
+    setLang(curLang);
+    const params = new URLSearchParams(window.location.search);
+    const urlKey = params.get('key');
+    if (urlKey && urlKey === getGatePassword()) {
+      sessionStorage.setItem(GATE_AUTH_SESSION, '1');
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+    if (sessionStorage.getItem(GATE_AUTH_SESSION) === '1') {
+      unlockApp();
+    }
+  }
+
+  function verifyGate() {
+    if (document.getElementById('gatePassInput').value.trim() === getGatePassword()) {
+      sessionStorage.setItem(GATE_AUTH_SESSION, '1');
+      unlockApp();
+    } else {
+      document.getElementById('gateErr').textContent = t().gateErr;
+    }
+  }
+
+  function unlockApp() {
+    document.getElementById('authGate').classList.add('unlocked');
+    document.getElementById('mainApp').classList.add('visible');
+    bootApp();
+  }
+
+  function lockNow() {
+    sessionStorage.removeItem(GATE_AUTH_SESSION);
+    location.reload();
+  }
+
+  function openSecurityModal() {
+    const pass = getGatePassword();
+    document.getElementById('customPassInput').value = pass;
+    const base = window.location.origin + window.location.pathname;
+    document.getElementById('magicLinkPreview').textContent = `${base}?key=${encodeURIComponent(pass)}`;
+    openModal('securityModal');
+  }
+
+  function saveCustomPass() {
+    const v = document.getElementById('customPassInput').value.trim();
+    if (!v || v.length < 4) return toast('⚠️ Min 4 chars');
+    localStorage.setItem(GATE_PASS_KEY, v);
+    openSecurityModal();
+    toast('🔐 Updated');
+  }
 
   function sanitizeName(raw) {
     return String(raw || '').replace(/[<>"'`\]/g, '').trim().slice(0, 16);
@@ -761,16 +1352,15 @@
         const eh = m === 30 ? (h + 1) % 24 : h;
         const em = m === 30 ? 0 : 30;
         const e = `${String(eh).padStart(2, '0')}:${String(em).padStart(2, '0')}`;
-        let period = 'evening', label = '🔥 晚場', cls = 'b-eve';
-        if (h < 8) { period = 'midnight'; label = '🌙 半夜'; cls = 'b-mid'; }
-        else if (h < 12) { period = 'morning'; label = '☀️ 早安'; cls = 'b-mor'; }
-        else if (h < 18) { period = 'afternoon'; label = '🌤️ 下午'; cls = 'b-aft'; }
+        let period = 'evening', cls = 'b-eve';
+        if (h < 8) { period = 'midnight'; cls = 'b-mid'; }
+        else if (h < 12) { period = 'morning'; cls = 'b-mor'; }
+        else if (h < 18) { period = 'afternoon'; cls = 'b-aft'; }
         arr.push({
           id: `${s}-${e}`,
           start: s,
           end: e,
           period,
-          label,
           cls,
           reserved: (h === 8 || h === 9 || h === 20 || h === 21),
           mins: h * 60 + m
@@ -786,19 +1376,19 @@
 
   function getThreeDays() {
     const now = new Date();
-    const tags = ['今天', '明天', '後天'];
+    const L = t();
     return [0, 1, 2].map(i => {
       const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
       return {
         key: fmtDate(d),
-        rel: tags[i],
-        title: `${d.getMonth() + 1}/${d.getDate()} (${WEEKDAYS[d.getDay()]})`
+        rel: L.relDays[i],
+        title: `${d.getMonth() + 1}/${d.getDate()} (${L.weekdays[d.getDay()]})`
       };
     });
   }
 
   let state = {
-    roomName: '熊貓房 🐼',
+    roomName: '',
     admins: [...DEFAULT_ADMINS],
     mode: 'admin',
     pkg: 'single',
@@ -862,15 +1452,16 @@
   }
 
   function updateCloudPill() {
+    const L = t();
     const el = document.getElementById('syncPill');
     if (cloud.url && cloud.key) {
       el.className = 'sync-badge online';
-      el.textContent = '🛡️ 雲端同步中';
+      el.textContent = L.syncOnline;
       clearInterval(pollTimer);
       pollTimer = setInterval(pullCloud, 3000);
     } else {
       el.className = 'sync-badge';
-      el.textContent = '💾 本機版';
+      el.textContent = L.syncLocal;
       clearInterval(pollTimer);
     }
   }
@@ -891,6 +1482,7 @@
   }
 
   function renderDates() {
+    const L = t();
     const days = getThreeDays();
     document.getElementById('dateGrid').innerHTML = days.map(d => {
       const sched = state.byDate[d.key] || {};
@@ -899,7 +1491,7 @@
         <div class="date-card ${d.key === activeDate ? 'active' : ''}" onclick="pickDate('${d.key}')">
           <div class="rel">${d.rel}</div>
           <div class="day">${d.title}</div>
-          <div class="cnt">已排 ${count} / 48 班</div>
+          <div class="cnt">${L.bookedCount(count)}</div>
         </div>
       `;
     }).join('');
@@ -912,17 +1504,19 @@
   }
 
   function setMode(m) {
+    const L = t();
     state.mode = m;
     document.getElementById('modeAdminBtn').className = m === 'admin' ? 'on-admin' : '';
     document.getElementById('modeGuestBtn').className = m === 'guest' ? 'on-guest' : '';
-    document.getElementById('nameInput').placeholder = m === 'admin' ? '點上方房管名字（優先刷分）...' : '輸入一般玩家暱稱（房管代登記）...';
+    document.getElementById('nameInput').placeholder = m === 'admin' ? L.phAdmin : L.phGuest;
   }
 
   function renderChips() {
+    const L = t();
     const cur = document.getElementById('nameInput').value.trim();
     document.getElementById('adminChips').innerHTML =
       state.admins.map(n => `<button class="chip ${cur === n ? 'selected' : ''}" onclick="pickAdmin('${esc(n)}')">${esc(n)}</button>`).join('') +
-      `<button class="chip add" onclick="openModal('addAdminModal')">➕ 新增</button>`;
+      `<button class="chip add" onclick="openModal('addAdminModal')">${L.btnAdd}</button>`;
   }
 
   function pickAdmin(n) {
@@ -943,14 +1537,15 @@
   }
 
   function renderSlots() {
+    const L = t();
     const now = new Date();
     const todayKey = fmtDate(now);
     const nowMins = now.getHours() * 60 + now.getMinutes();
     const dayData = state.byDate[activeDate] || {};
     const activeDay = getThreeDays().find(d => d.key === activeDate) || getThreeDays()[0];
-    const pkgInfo = PACKAGES[state.pkg] || PACKAGES.single;
+    const spans = PKG_SPANS[state.pkg] || 1;
 
-    document.getElementById('roomTitle').textContent = state.roomName;
+    document.getElementById('roomTitle').textContent = state.roomName || L.defaultRoom;
     document.getElementById('clockText').textContent = `${activeDay.rel} ${activeDay.title}`;
 
     const list = SLOTS.filter(s => {
@@ -970,34 +1565,34 @@
           <div class="slot-top">
             <div class="slot-meta">
               <span class="t-str">${s.start} - ${s.end}</span>
-              <span class="badge ${s.cls}">${s.label}</span>
-              ${isNow ? '<span class="badge b-now">🔥 進行中</span>' : ''}
-              ${s.reserved ? `<span class="badge b-stg" onclick="toggleConfirm('${s.id}')">🛡️ 11-15關 (${row.confirmed ? '已確認' : '待確認'})</span>` : ''}
-              ${row.rescue ? `<span class="badge b-res">🆘 支援:${esc(row.rescue)}</span>` : ''}
+              <span class="badge ${s.cls}">${L.periodBadges[s.period]}</span>
+              ${isNow ? `<span class="badge b-now">${L.badgeNow}</span>` : ''}
+              ${s.reserved ? `<span class="badge b-stg" onclick="toggleConfirm('${s.id}')">${L.badgeStage(row.confirmed)}</span>` : ''}
+              ${row.rescue ? `<span class="badge b-res">${L.badgeRescue(esc(row.rescue))}</span>` : ''}
             </div>
 
             <div class="slot-right-tools">
-              <button class="quick-btn" onclick="smartBook('${s.id}')">⚡ 排入 (${pkgInfo.spans}格)</button>
-              <button class="more-btn" onclick="toggleDrawer('${s.id}')">${isDrawerOpen ? '收起 ▲' : '⋯ 更多'}</button>
+              <button class="quick-btn" onclick="smartBook('${s.id}')">${L.btnBookSpans(spans)}</button>
+              <button class="more-btn" onclick="toggleDrawer('${s.id}')">${isDrawerOpen ? L.btnLess : L.btnMore}</button>
             </div>
           </div>
 
           <div class="seats">
-            ${seatHtml(s.id, 'main', '正取', row.main)}
-            ${seatHtml(s.id, 'sub1', '備選1', row.sub1)}
-            ${seatHtml(s.id, 'sub2', '備選2', row.sub2)}
+            ${seatHtml(s.id, 'main', L.seatMain, row.main)}
+            ${seatHtml(s.id, 'sub1', L.seatSub1, row.sub1)}
+            ${seatHtml(s.id, 'sub2', L.seatSub2, row.sub2)}
           </div>
 
           <div class="drawer ${isDrawerOpen ? 'open' : ''}">
             <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
               <button class="btn btn-dark" style="padding:4px 8px; font-size:11.5px;" onclick="toggleRescue('${s.id}')">
-                ${row.rescue ? `❌ 取消支援 (${esc(row.rescue)})` : '🆘 自願認領掉線支援'}
+                ${row.rescue ? L.btnCancelRescue(esc(row.rescue)) : L.btnClaimRescue}
               </button>
-              ${hasSub ? `<button class="btn btn-gold" style="padding:4px 8px; font-size:11.5px;" onclick="promoteSub('${s.id}')">⏰ 逾5分未到・候補補上</button>` : ''}
+              ${hasSub ? `<button class="btn btn-gold" style="padding:4px 8px; font-size:11.5px;" onclick="promoteSub('${s.id}')">${L.btnPromote}</button>` : ''}
             </div>
             <div style="display:flex; gap:5px; flex-wrap:wrap;">
-              ${row.main ? `<button class="btn btn-red" style="padding:4px 8px; font-size:11px;" onclick="markAbsent('${s.id}', 'main')">正取逾時記缺席</button>` : ''}
-              ${row.sub1 ? `<button class="btn btn-red" style="padding:4px 8px; font-size:11px;" onclick="markAbsent('${s.id}', 'sub1')">備1記缺席</button>` : ''}
+              ${row.main ? `<button class="btn btn-red" style="padding:4px 8px; font-size:11px;" onclick="markAbsent('${s.id}', 'main')">${L.btnAbsMain}</button>` : ''}
+              ${row.sub1 ? `<button class="btn btn-red" style="padding:4px 8px; font-size:11px;" onclick="markAbsent('${s.id}', 'sub1')">${L.btnAbsSub1}</button>` : ''}
             </div>
           </div>
         </div>
@@ -1006,17 +1601,19 @@
   }
 
   function seatHtml(slotId, key, label, person) {
+    const L = t();
     const isMain = key === 'main';
     if (person) {
+      const tagLabel = person.pkgKey ? (L.pkgTags[person.pkgKey] + (person.stepStr || '')) : (person.pkgTag || '');
       return `
         <div class="seat ${isMain ? 'f-main' : 'f-sub'}">
           <div class="seat-l">
             <span class="s-tag ${isMain ? 'st-m' : 'st-s'}">${label}</span>
             ${person.role === 'admin' ? '<span style="font-size:11px;">👑</span>' : ''}
             <span class="s-name">${esc(person.name)}</span>
-            ${person.pkgTag ? `<span class="pkg-chip">${esc(person.pkgTag)}</span>` : ''}
+            ${tagLabel ? `<span class="pkg-chip">${esc(tagLabel)}</span>` : ''}
           </div>
-          <button class="del-x" title="正常取消" onclick="removeSeat('${slotId}', '${key}')">✕</button>
+          <button class="del-x" onclick="removeSeat('${slotId}', '${key}')">✕</button>
         </div>
       `;
     }
@@ -1024,27 +1621,27 @@
       <div class="seat">
         <div class="seat-l">
           <span class="s-tag ${isMain ? 'st-m' : 'st-s'}">${label}</span>
-          <button class="empty-btn" onclick="fillSingleSeat('${slotId}', '${key}')">+ 填入</button>
+          <button class="empty-btn" onclick="fillSingleSeat('${slotId}', '${key}')">${L.btnFill}</button>
         </div>
       </div>
     `;
   }
 
   function getPerson() {
+    const L = t();
     const input = document.getElementById('nameInput');
     let name = sanitizeName(input.value);
     if (!name) {
-      const raw = prompt(state.mode === 'admin' ? '輸入房管暱稱：' : '輸入一般玩家暱稱：');
+      const raw = prompt(state.mode === 'admin' ? L.phAdmin : L.phGuest);
       name = sanitizeName(raw);
       if (!name) return null;
       input.value = name;
       renderChips();
     }
-    const pkgInfo = PACKAGES[state.pkg] || PACKAGES.single;
     return {
       name,
       role: state.admins.includes(name) ? 'admin' : state.mode,
-      pkgTag: pkgInfo.tag
+      pkgKey: state.pkg
     };
   }
 
@@ -1054,56 +1651,47 @@
     return state.byDate[activeDate][id];
   }
 
-  // 智慧連排引擎：依照所選關卡時長套餐（1格/2格/3格）自動向下連排
   function smartBook(startSlotId) {
+    const L = t();
     const p = getPerson();
     if (!p) return;
 
     const startIdx = SLOTS.findIndex(s => s.id === startSlotId);
     if (startIdx === -1) return;
 
-    const pkgInfo = PACKAGES[state.pkg] || PACKAGES.single;
-    const spans = pkgInfo.spans;
-
+    const spans = PKG_SPANS[state.pkg] || 1;
     if (startIdx + spans > SLOTS.length) {
-      toast(`⚠️ 該時段距離午夜不足 ${spans * 30} 分鐘，請選更早一點的班次！`);
+      toast(`⚠️ < ${spans * 30}m left before midnight`);
       return;
     }
 
-    // 檢查連續時段是否還有空位（正取或備選）
     const targetSlots = SLOTS.slice(startIdx, startIdx + spans);
     for (const sl of targetSlots) {
       const r = ensureSlot(sl.id);
       if (r.main && r.sub1 && r.sub2) {
-        toast(`🚫 ${sl.start} 班次已全滿，無法連續排入 ${spans} 格！`);
+        toast(`🚫 ${sl.start} Full`);
         return;
       }
     }
 
-    // 檢查是否可以全部排入「正取」，否則依序排入候補
     const allMainFree = targetSlots.every(sl => !ensureSlot(sl.id).main);
 
     targetSlots.forEach((sl, idx) => {
       const r = ensureSlot(sl.id);
       const entry = {
         ...p,
-        pkgTag: spans > 1 ? `${pkgInfo.tag}(${idx + 1}/${spans})` : p.pkgTag
+        stepStr: spans > 1 ? `(${idx + 1}/${spans})` : ''
       };
-      if (allMainFree && !r.main) {
-        r.main = entry;
-      } else if (!r.main) {
-        r.main = entry;
-      } else if (!r.sub1) {
-        r.sub1 = entry;
-      } else if (!r.sub2) {
-        r.sub2 = entry;
-      }
+      if (allMainFree && !r.main) r.main = entry;
+      else if (!r.main) r.main = entry;
+      else if (!r.sub1) r.sub1 = entry;
+      else if (!r.sub2) r.sub2 = entry;
     });
 
     save(true);
     renderAll();
     const endTime = targetSlots[targetSlots.length - 1].end;
-    toast(`✅ 已為「${p.name}」連排 ${targetSlots[0].start}–${endTime}（${pkgInfo.label}）`);
+    toast(`✅ ${p.name}: ${targetSlots[0].start}–${endTime} (${L.pkgLabels[state.pkg]})`);
   }
 
   function fillSingleSeat(id, key) {
@@ -1112,7 +1700,7 @@
     ensureSlot(id)[key] = p;
     save(true);
     renderAll();
-    toast(`✅ 已排入 ${id}（${p.name}）`);
+    toast(`✅ ${id} (${p.name})`);
   }
 
   function removeSeat(id, key) {
@@ -1123,16 +1711,16 @@
     else r.sub2 = null;
     save(true);
     renderAll();
-    toast('已正常取消並由候補遞補');
+    toast('✅ Updated');
   }
 
   function markAbsent(id, key) {
     const p = state.byDate[activeDate]?.[id]?.[key];
     if (!p) return;
-    if (!confirm(`確認「${p.name}」超過開班前20分鐘取消，記缺席 1 次？`)) return;
+    if (!confirm(`+1 Absent for "${p.name}"?`)) return;
     state.absents[p.name] = (state.absents[p.name] || 0) + 1;
     removeSeat(id, key);
-    toast(`⚠️ 已記 ${p.name} 缺席 1 次`);
+    toast(`⚠️ ${p.name}: +1`);
   }
 
   function promoteSub(id) {
@@ -1143,27 +1731,27 @@
     else { r.main = r.sub2; r.sub2 = null; }
     save(true);
     renderAll();
-    toast(`⏰ 已由候補「${next.name}」補上正取`);
+    toast(`⏰ Promoted: ${next.name}`);
   }
 
   function toggleRescue(id) {
+    const L = t();
     const r = ensureSlot(id);
     if (r.rescue) {
       r.rescue = null;
       save(true);
       renderSlots();
-      toast('已取消掉線支援');
       return;
     }
     let name = sanitizeName(document.getElementById('nameInput').value);
     if (!name) {
-      name = sanitizeName(prompt('輸入認領掉線支援的房管暱稱：'));
+      name = sanitizeName(prompt(L.phAdmin));
       if (!name) return;
     }
     r.rescue = name;
     save(true);
     renderSlots();
-    toast(`🆘 ${name} 已認領掉線支援`);
+    toast(`🆘 ${name}`);
   }
 
   function toggleConfirm(id) {
@@ -1190,12 +1778,13 @@
     const cur = SLOTS.find(s => mins >= s.mins && mins < s.mins + 30);
     if (cur) {
       document.getElementById(`s-${cur.id.replace(/:/g, '')}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      toast(`🎯 已定位至現在班次 ${cur.start}`);
+      toast(`🎯 ${cur.start}`);
     }
   }
 
   function editRoomName() {
-    const n = sanitizeName(prompt('輸入房間名稱：', state.roomName));
+    const L = t();
+    const n = sanitizeName(prompt('Room Name:', state.roomName || L.defaultRoom));
     if (n) {
       state.roomName = n;
       save(true);
@@ -1209,21 +1798,22 @@
       state.admins.push(v);
       save(true);
       renderChips();
-      toast(`➕ 已新增房管 ${v}`);
+      toast(`➕ ${v}`);
     }
     closeModal('addAdminModal');
   }
 
   function openAbsentModal() {
+    const L = t();
     const list = Object.entries(state.absents).filter(([, c]) => c > 0);
     document.getElementById('absentBody').innerHTML = list.length
-      ? list.map(([n, c]) => `<div style="display:flex;justify-content:space-between;background:#23252E;padding:6px 10px;border-radius:7px;"><span>${esc(n)}</span><strong style="color:var(--red);">缺席 ${c} 次</strong></div>`).join('')
-      : '<div style="color:var(--muted);text-align:center;padding:10px;">目前無缺席紀錄 🎉</div>';
+      ? list.map(([n, c]) => `<div style="display:flex;justify-content:space-between;background:#23252E;padding:6px 10px;border-radius:7px;"><span>${esc(n)}</span><strong style="color:var(--red);">${L.absCount(c)}</strong></div>`).join('')
+      : `<div style="color:var(--muted);text-align:center;padding:10px;">${L.absEmpty}</div>`;
     openModal('absentModal');
   }
 
   function clearAbsent() {
-    if (confirm('確定清空缺席紀錄？')) {
+    if (confirm('Clear all?')) {
       state.absents = {};
       save(true);
       openAbsentModal();
@@ -1234,13 +1824,13 @@
     const url = document.getElementById('sbUrl').value.trim();
     const key = document.getElementById('sbKey').value.trim();
     const secret = document.getElementById('sbWriteSecret').value.trim();
-    if (!url || !key || !secret) return toast('請填寫完整連線資訊');
+    if (!url || !key || !secret) return toast('⚠️ Missing URL/Key/Secret');
     cloud = { url, key, secret };
     localStorage.setItem(CLOUD_KEY, JSON.stringify(cloud));
     updateCloudPill();
     pullCloud();
     closeModal('cloudModal');
-    toast('🛡️ 已開啟安全加密雲端同步');
+    toast('🛡️ Connected');
   }
 
   function disconnectCloud() {
@@ -1248,55 +1838,76 @@
     localStorage.removeItem(CLOUD_KEY);
     updateCloudPill();
     closeModal('cloudModal');
-    toast('已切回本機模式');
   }
 
   function resetDay() {
     const d = getThreeDays().find(x => x.key === activeDate);
-    if (confirm(`確定清空【${d.rel} ${d.title}】所有排班？`)) {
+    if (confirm(`Clear ${d.rel} ${d.title}?`)) {
       state.byDate[activeDate] = {};
       save(true);
       renderAll();
-      toast('已清空本日班表');
     }
   }
 
   function copyAnnouncement() {
+    const L = t();
     const d = getThreeDays().find(x => x.key === activeDate);
     const sched = state.byDate[activeDate] || {};
-    const lines = [
-      `【猛鬼別抓我｜${state.roomName} 排班表】`,
+    const room = state.roomName || L.defaultRoom;
+
+    const lines = curLang === 'en' ? [
+      `[${room} Schedule]`,
+      `📅 Date: ${d.title} (${d.rel})`,
+      `🛡️ 08:00–10:00 & 20:00–22:00 Reserved for Stage 11–15`,
+      `--------------------`
+    ] : curLang === 'zh-CN' ? [
+      `【猛鬼别抓我｜${room} 排班表】`,
+      `📅 日期：${d.title}（${d.rel}）`,
+      `🛡️ 8～10 点保留给 11～15 关卡（早晚待确认）`,
+      `--------------------`
+    ] : [
+      `【猛鬼別抓我｜${room} 排班表】`,
       `📅 日期：${d.title}（${d.rel}）`,
       `🛡️ 8～10 點保留給 11～15 關卡（早晚待確認）`,
       `--------------------`
     ];
+
     SLOTS.forEach(s => {
       const r = sched[s.id];
       if (r && (r.main || r.sub1 || r.sub2 || r.rescue)) {
-        const m = r.main ? `${r.main.name}${r.main.pkgTag ? `[${r.main.pkgTag}]` : ''}` : '空缺';
-        const subs = [r.sub1?.name, r.sub2?.name].filter(Boolean).join('、');
-        const res = r.rescue ? `｜🆘支援：${r.rescue}` : '';
-        lines.push(`⏰ ${s.start}-${s.end}｜正取：${m}${subs ? `（備選：${subs}）` : ''}${res}`);
+        const tag = r.main?.pkgKey ? `[${L.pkgTags[r.main.pkgKey]}${r.main.stepStr || ''}]` : '';
+        const m = r.main ? `${r.main.name}${tag}` : (curLang === 'en' ? 'Open' : '空缺');
+        const subs = [r.sub1?.name, r.sub2?.name].filter(Boolean).join(', ');
+        const res = r.rescue ? ` | 🆘 ${r.rescue}` : '';
+        lines.push(`⏰ ${s.start}-${s.end} | ${L.seatMain}: ${m}${subs ? ` (${L.seatSub1}/${L.seatSub2}: ${subs})` : ''}${res}`);
       }
     });
+
     lines.push(`--------------------`);
-    lines.push(`📌 排班注意事項`);
-    lines.push(`- 如臨時有事，請於開班前至少 20 分鐘通知房管取消。`);
-    lines.push(`- 超過取消期限，將記缺席 1 次。`);
-    lines.push(`- 例如 22:00 開班，21:40（含）前可正常取消。`);
-    lines.push(`- 取消後由候補依序遞補。`);
-    lines.push(`- 本軟體僅供房管內部使用，請勿對外分享。`);
-    lines.push(`大家互相體諒、互相照應，遊戲輕鬆玩，抓鬼開心最重要！👻`);
+    if (curLang === 'en') {
+      lines.push(`📌 Notes: Cancel at least 20 mins before slot (e.g., before 21:40 for 22:00 slot), otherwise +1 absence. Internal use only. 👻`);
+    } else if (curLang === 'zh-CN') {
+      lines.push(`📌 排班注意事项
+- 如临时有事，请于开班前至少 20 分钟通知房管取消。
+- 超过取消期限，将记缺席 1 次。
+- 例如 22:00 开班，21:40（含）前可正常取消。
+- 取消后由候补依序递补。
+- 本软件仅供房管内部使用，请勿对外分享。
+大家互相体谅、互相照应，游戏轻松玩，抓鬼开心最重要！👻`);
+    } else {
+      lines.push(`📌 排班注意事項
+- 如臨時有事，請於開班前至少 20 分鐘通知房管取消。
+- 超過取消期限，將記缺席 1 次。
+- 例如 22:00 開班，21:40（含）前可正常取消。
+- 取消後由候補依序遞補。
+- 本軟體僅供房管內部使用，請勿對外分享。
+大家互相體諒、互相照應，遊戲輕鬆玩，抓鬼開心最重要！👻`);
+    }
 
     navigator.clipboard.writeText(lines.join('
-')).then(() => toast('📋 已複製當日公告！'));
+')).then(() => toast('📋 Copied!'));
   }
 
-  const TOURS = [
-    { el: 'dateGrid', t: '1. 先選預約日期（今天 / 明天 / 後天）', b: '系統一次開放連續 3 天預約（包含半夜時段），先點選上方日期再登記。' },
-    { el: 'panelArea', t: '2. 選成員 ＋ 選關卡時長套餐', b: '系統內建 1–10 關秒數表：選「1-10關全刷」會自動幫你連排 3 格（90分鐘），不用自己心算時間！' },
-    { el: 'slotList', t: '3. 乾淨卡片排班與「⋯ 更多」操作', b: '點「⚡ 排入」即可自動連排；掉線支援、候補遞補與記缺席都收在右側「⋯ 更多」裡，介面更清爽。' }
-  ];
   let tIdx = 0;
 
   function startTour() {
@@ -1306,23 +1917,26 @@
   }
 
   function renderTour() {
+    const L = t();
     document.querySelectorAll('.tour-hl').forEach(e => e.classList.remove('tour-hl'));
-    const cur = TOURS[tIdx];
+    const cur = L.tours[tIdx];
     const target = document.getElementById(cur.el);
     if (target) {
       target.classList.add('tour-hl');
       target.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
-    document.getElementById('tourStepNum').textContent = `操作指引 ${tIdx + 1} / ${TOURS.length}`;
+    document.getElementById('tourStepNum').textContent = L.tourNum(tIdx + 1, L.tours.length);
     document.getElementById('tourTitle').textContent = cur.t;
     document.getElementById('tourBody').textContent = cur.b;
+    document.getElementById('tourPrev').textContent = L.tourPrev;
     document.getElementById('tourPrev').style.visibility = tIdx === 0 ? 'hidden' : 'visible';
-    document.getElementById('tourNext').textContent = tIdx === TOURS.length - 1 ? '完成 🎉' : '下一步';
+    document.getElementById('tourNext').textContent = tIdx === L.tours.length - 1 ? L.tourDone : L.tourNext;
   }
 
   function stepTour(dir) {
+    const L = t();
     tIdx += dir;
-    if (tIdx >= TOURS.length) return closeTour();
+    if (tIdx >= L.tours.length) return closeTour();
     renderTour();
   }
 
@@ -1352,6 +1966,7 @@
   function bootApp() {
     document.getElementById('nameInput').addEventListener('input', renderChips);
     load();
+    applyTranslations();
     renderAll();
     updateCloudPill();
     if (cloud.url && cloud.key) pullCloud();
@@ -1359,7 +1974,7 @@
     setInterval(renderSlots, 30000);
   }
 
-  bootApp();
+  initSecurityGate();
 </script>
 </body>
 </html>
